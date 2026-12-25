@@ -1,0 +1,408 @@
+// The town, built from town.json: roads as smooth curves, places along them, houses filling the rest.
+// The same description file drives the Godot version, so both show the same town.
+(function (T) {
+  const { V, C, M } = T;
+  const FOOT = 2.6;
+
+  T.buildTown = (scene, town, ctx) => {
+    const { shadows, addCollider, townMat, sign, nameTag } = ctx;
+    const rnd = T.random(town.seed || 1987);
+    const pick = a => a[Math.floor(rnd() * a.length)];
+    const roads = {};
+    const footprints = [];   // [x, z, radius]: ground already taken
+    const meshes = [];
+    const finish = (batch, name, cast = true) => {
+      const m = batch.build(name, scene, townMat);
+      m.receiveShadows = true;
+      if (cast) m.metadata = { blocksCamera: true };   // the camera moves in front of walls instead of behind them
+      if (cast) shadows.addShadowCaster(m);
+      m.freezeWorldMatrix();
+      meshes.push(m);
+      return m;
+    };
+    const P = a => V(a[0], 0, a[1]);
+
+    // ---------------- roads: Catmull-Rom curves sampled about every metre
+    for (const r of town.roads) {
+      const ctrl = r.points.map(P), pts = [];
+      for (let i = 0; i < ctrl.length - 1; i++) {
+        const p0 = ctrl[Math.max(i - 1, 0)], p1 = ctrl[i], p2 = ctrl[i + 1], p3 = ctrl[Math.min(i + 2, ctrl.length - 1)];
+        const n = Math.max(2, Math.floor(BABYLON.Vector3.Distance(p1, p2)));
+        for (let k = 0; k < n; k++) pts.push(BABYLON.Vector3.CatmullRom(p0, p1, p2, p3, k / n));
+      }
+      pts.push(ctrl[ctrl.length - 1]);
+      const len = [0];
+      for (let i = 1; i < pts.length; i++) len.push(len[i - 1] + BABYLON.Vector3.Distance(pts[i], pts[i - 1]));
+      roads[r.id] = { id: r.id, pts, len, width: r.width || 6, name: r.name || '' };
+    }
+    const road = {
+      length: id => { const l = roads[id].len; return l[l.length - 1]; },
+      index(id, d) {
+        const l = roads[id].len; d = Math.max(0, Math.min(l[l.length - 1], d));
+        let lo = 1, hi = l.length - 1;
+        while (lo < hi) { const mid = (lo + hi) >> 1; if (l[mid] < d) lo = mid + 1; else hi = mid; }
+        return lo;
+      },
+      point(id, d) {
+        const r = roads[id], i = road.index(id, d), seg = Math.max(r.len[i] - r.len[i - 1], 1e-3);
+        return BABYLON.Vector3.Lerp(r.pts[i - 1], r.pts[i], Math.max(0, Math.min(1, (d - r.len[i - 1]) / seg)));
+      },
+      dir(id, d) { const r = roads[id], i = road.index(id, d); return r.pts[i].subtract(r.pts[i - 1]).normalize(); },
+      left(id, d) { const t = road.dir(id, d); return V(-t.z, 0, t.x); },     // left-hand side, looking along the road
+      nearest(id, p) {
+        const r = roads[id]; let best = Infinity, bd = 0;
+        r.pts.forEach((q, i) => { const dd = (q.x - p.x) ** 2 + (q.z - p.z) ** 2; if (dd < best) { best = dd; bd = r.len[i]; } });
+        return bd;
+      },
+      distance(id, p) {
+        const r = roads[id]; let best = Infinity;
+        for (let i = 0; i < r.pts.length; i += 2) { const q = r.pts[i]; best = Math.min(best, (q.x - p.x) ** 2 + (q.z - p.z) ** 2); }
+        return Math.sqrt(best);
+      },
+      nearOther(id, p, margin) { return Object.keys(roads).some(o => o !== id && road.distance(o, p) < roads[o].width / 2 + margin); },
+      onAny(p, margin) { return Object.keys(roads).some(o => road.distance(o, p) < roads[o].width / 2 + FOOT + margin); },
+    };
+    const free = (x, z, r) => footprints.every(([fx, fz, fr]) => Math.hypot(fx - x, fz - z) >= r + fr);
+
+    // Draw every road: asphalt, centre dashes, kerb, footpath. Footpaths and kerbs stop at junctions.
+    const roadBatch = new T.Batch();
+    function ribbon(r, a, b, y, colors, every = 1, skipJunctions = false) {
+      const pos = [], nrm = [], col = [], idx = [];
+      for (let i = 0; i < r.pts.length - 1; i++) {
+        const p = r.pts[i], q = r.pts[i + 1];
+        if (skipJunctions && (road.nearOther(r.id, p, 3.5) || road.nearOther(r.id, q, 3.5))) continue;
+        const np = leftAt(r, i), nq = leftAt(r, i + 1), c = colors[Math.floor(i / every) % colors.length], base = pos.length / 3;
+        for (const v of [p.add(np.scale(a)), p.add(np.scale(b)), q.add(nq.scale(b)), q.add(nq.scale(a))]) { pos.push(v.x, y, v.z); nrm.push(0, 1, 0); col.push(c.r, c.g, c.b, 1); }
+        idx.push(base, base + 1, base + 2, base, base + 2, base + 3, base, base + 2, base + 1, base, base + 3, base + 2);
+      }
+      if (pos.length) roadBatch.raw(pos, nrm, col, idx);
+    }
+    const leftAt = (r, i) => { const a = r.pts[Math.max(i - 1, 0)], b = r.pts[Math.min(i + 1, r.pts.length - 1)]; const t = b.subtract(a).normalize(); return V(-t.z, 0, t.x); };
+    for (const r of Object.values(roads)) {
+      const h = r.width / 2, asphalt = C('#4a4a50');
+      ribbon(r, -h, h, 0.02, [asphalt]);
+      ribbon(r, -0.08, 0.08, 0.03, [C('#f2f2e6'), asphalt, asphalt], 1, true);
+      for (const s of [1, -1]) {
+        ribbon(r, s * h, s * (h + 0.18), 0.2, [C('#f7cc1a'), C('#141414')], 1, true);
+        ribbon(r, s * (h + 0.18), s * (h + FOOT), 0.14, [C('#a8a39b')], 1, true);
+        // footpaths are solid, so you step up onto them
+        for (let d = 2; d < road.length(r.id) - 2; d += 4) {
+          const p = road.point(r.id, d), o = road.left(r.id, d).scale(s * (h + (FOOT + 0.18) / 2));
+          if (road.nearOther(r.id, p.add(o), 3)) continue;
+          const t = road.dir(r.id, d);
+          addCollider(4.1, 0.14, FOOT + 0.18, M(p.x + o.x, 0.07, p.z + o.z, 0, Math.atan2(t.x, t.z) + Math.PI / 2, 0));
+        }
+      }
+    }
+    finish(roadBatch, 'roads', false);
+    // street lights / poles
+    const poles = new T.Batch(), pd = T.drawer(poles, BABYLON.Matrix.Identity());
+    for (const r of Object.values(roads)) for (let d = 10; d < road.length(r.id) - 5; d += 24) {
+      const p = road.point(r.id, d).add(road.left(r.id, d).scale(r.width / 2 + FOOT - 0.3));
+      if (road.nearOther(r.id, p, 2)) continue;
+      pd.cyl(0.07, 0.1, 7.5, p.x, 3.75, p.z, C('#bfbfb8'), 0, 0, 6);
+      pd.box(0.12, 0.12, 1.4, p.x, 7.3, p.z, C('#8a8a85'));
+    }
+    finish(poles, 'poles');
+
+    // A building's own space: front at z = 0 facing the road, going back into +z.
+    function frameAt(pos, out) {
+      const z = out.normalize(), x = BABYLON.Vector3.Cross(BABYLON.Axis.Y, z).normalize(), m = new BABYLON.Matrix();
+      BABYLON.Matrix.FromXYZAxesToRef(x, BABYLON.Axis.Y, z, m);
+      m.setTranslation(pos);
+      return m;
+    }
+    const local = (f, x, y, z) => BABYLON.Vector3.TransformCoordinates(V(x, y, z), f);
+    function placeFrame(p) {
+      const r = roads[p.road], w = r.width;
+      if (p.at === 'end') { const d = road.length(p.road), t = road.dir(p.road, d); return { f: frameAt(road.point(p.road, d).add(t.scale(4)), t), d }; }
+      const d = road.nearest(p.road, P(p.near)), side = p.side === 'right' ? -1 : 1, out = road.left(p.road, d).scale(side);
+      return { f: frameAt(road.point(p.road, d).add(out.scale(w / 2 + FOOT + 0.3)), out), d };
+    }
+    const signAt = (lines, w, h, bg, colors, f, x, y, z, sizes, flip = false) =>
+      sign(lines, w, h, bg, colors, M(x, y, z, 0, flip ? Math.PI : 0, 0).multiply(f), sizes);
+
+    function shopShell(d, f, w, deep, upper, signBg, ta, en, taColor, enColor) {
+      const wall = C('#fbeec7');
+      d.box(w - 0.2, 0.18, deep, 0, 0.09, deep / 2, C('#c7b39e'));
+      for (const s of [-1, 1]) d.solid(0.3, 3.3, deep, s * (w / 2 - 0.15), 1.65, deep / 2, wall);
+      d.solid(w, 3.3, 0.3, 0, 1.65, deep, wall);
+      d.box(w + 0.4, 3.2, deep + 1, 0, 4.9, deep / 2 - 0.4, upper);
+      d.box(w + 0.6, 0.5, deep + 1.2, 0, 6.7, deep / 2 - 0.4, upper.scale(0.94));
+      for (const k of [-1, 1]) d.box(1.4, 1.3, 0.08, k * w * 0.29, 5.2, -0.93, C('#334d61'));
+      d.cyl(0.6, 0.6, 1.2, w * 0.28, 7.55, deep * 0.7, C('#121212'));
+      d.box(w - 0.2, 1.35, 0.16, 0, 3.85, -0.98, signBg);
+      signAt([ta, en], w - 0.4, 1.2, signBg.toHexString(), [taColor, enColor], f, 0, 3.85, -1.07, [0.36, 0.2]);
+    }
+
+    const out = { roads, road, counter: null, people: [], walkPaths: [], meshes, markers: [] };
+    const NAMES = { annachi_kadai: 'Annachi Kadai', tea_stall: 'Tea stall', hospital: 'Hospital', temple: 'Temple', bus_stand: 'Bus stand', market: 'Market', school: 'School', church: 'Church' };
+    const MARK = { annachi_kadai: '#ffc93c', hospital: '#e0393e', temple: '#f28c1a', bus_stand: '#2f9a5a', market: '#7a3a1a', school: '#3a6ad9', church: '#9a9aa8' };
+    const builders = {
+      annachi_kadai(f) {
+        // The outside of the supermarket. The ground floor (glass front, aisles, counter, people) is built by
+        // interior.js in the same place, so you see inside from the street and just walk in.
+        const b = new T.Batch(), d = T.drawer(b, f, addCollider), W = 16.6, D = 20.6, top = C('#f5ecd2');
+        d.box(W, 0.17, 2.4, 0, 0.085, -1.2, C('#cfc6b4'));                          // tiled step in front
+        d.box(W, 3.4, D, 0, 4.4 + 1.7, D / 2 - 0.3, top);                          // the floor above the shop
+        d.box(W + 0.3, 0.45, D + 0.3, 0, 8.0, D / 2 - 0.3, C('#e6d9b8'));
+        for (const x of [-5.5, -1.8, 1.8, 5.5]) d.box(1.6, 1.3, 0.08, x, 6.9, -0.34, C('#384d5c'));
+        d.box(W + 0.4, 0.22, 2.6, 0, 3.35, -1.1, C('#2f7a52'));                     // green awning over the glass
+        d.box(W - 0.4, 1.5, 0.22, 0, 5.15, -0.42, C('#fccc1f'));                    // the board
+        d.cyl(0.6, 0.6, 1.2, W * 0.3, 8.8, D * 0.7, C('#121212'));
+        finish(b, 'annachiKadai');
+        signAt(['அண்ணாச்சி கடை', 'ANNACHI KADAI · SUPERMARKET'], W - 1.2, 1.35, '#fccc1f', ['#b3140f', '#26190d'], f, 0, 5.15, -0.54, [0.48, 0.25]);
+        out.counter = local(f, 0, 0, -1.2);          // just outside the open doors
+        out.outDir = BABYLON.Vector3.TransformNormal(V(0, 0, -1), f).normalize();
+        out.shopFrame = f;
+        return 18;   // the shop, its godown and the yard behind it
+      },
+      tea_stall(f, p) {
+        const b = new T.Batch(), d = T.drawer(b, f, addCollider), wall = C('#b3dbcc');
+        d.solid(6.8, 3, 0.3, 0, 1.5, 6, wall);
+        for (const s of [-1, 1]) d.solid(0.3, 3, 6, s * 3.25, 1.5, 3, wall);
+        d.box(7.2, 0.25, 7, 0, 3.1, 2.8, C('#bf4026'));
+        d.box(6.6, 0.16, 6, 0, 0.08, 3, C('#9e9485'));
+        d.solid(3, 1, 0.8, -1.2, 0.5, 1.2, C('#734d2e'));
+        d.cyl(0.28, 0.28, 0.6, -2, 1.3, 1.2, C('#ccccd1'));
+        for (let i = 0; i < 4; i++) d.cyl(0.12, 0.12, 0.32, -1.2 + i * 0.3, 1.16, 1.2, C('#f2d966'));
+        d.box(6.4, 0.9, 0.12, 0, 3.6, -0.6, C('#2666b3'));
+        for (let i = 0; i < 2; i++) d.box(2, 0.1, 0.45, -0.2 + i * 2.4, 0.5, -1, C('#734d2e'));
+        finish(b, 'teaStall');
+        signAt(['டீ கடை · TEA STALL'], 6.2, 0.8, '#2666b3', ['#ffffff'], f, 0, 3.6, -0.67, [0.42]);
+        out.people.push({ name: (p.keeper || 'Ravi') + ' (tea)', at: local(f, -1.6, 0.16, 2.2), faceTo: local(f, -1.6, 0, -2), look: 'lungi' });
+        out.people.push({ at: local(f, 0.6, 0.14, -1.7), faceTo: local(f, 0.6, 0, 2), look: 'random' });
+        out.people.push({ at: local(f, 2.2, 0.14, -1.6), faceTo: local(f, 2, 0, 2), look: 'random' });
+        return 5;
+      },
+      shop(f, p) {
+        const b = new T.Batch(), d = T.drawer(b, f, addCollider), col = C(p.colour || '#7a4a9a');
+        shopShell(d, f, 9, 8, C(pick(T.PALETTE.walls)), col, p.sign_ta || '', p.sign_en || 'SHOP', '#ffffff', '#ffffff');
+        const saree = T.PALETTE.saree;
+        if (p.kind === 'textile') {
+          for (let i = 0; i < 9; i++) d.box(0.6, 2, 0.04, -3.6 + i * 0.9, 1.6, 7.4, T.lerpColor(C(saree[i % saree.length]), BABYLON.Color3.White(), 0.1 * (i % 3)));
+          for (let i = 0; i < 5; i++) for (let k = 0; k < 5; k++) d.box(0.7, 0.14, 0.5, -3 + i * 1.5, 1.12 + k * 0.15, 1.6, C(saree[(i + k) % saree.length]));
+        } else if (p.kind === 'pharmacy') {
+          for (let row = 0; row < 4; row++) { d.box(8, 0.05, 0.6, 0, 0.6 + row * 0.55, 7.5, C('#f2f2f2')); for (let i = 0; i < 18; i++) d.box(0.3, 0.22, 0.2, -3.7 + i * 0.44, 0.75 + row * 0.55, 7.45, i % 3 ? C('#e6e6f2') : C('#4d99e6')); }
+          d.box(0.9, 0.3, 0.12, 3.6, 3.85, -1.12, C('#1abf4d')); d.box(0.3, 0.9, 0.12, 3.6, 3.85, -1.12, C('#1abf4d'));
+        } else if (p.kind === 'bakery') {
+          for (let i = 0; i < 3; i++) { d.box(1.6, 0.9, 0.7, -2.4 + i * 2.4, 1.35, 1.6, C('#d9ebf2')); for (let k = 0; k < 6; k++) d.ball(0.1, -3 + i * 2.4 + k * 0.22, 1.25, 1.6, C('#d99a4d')); }
+        } else if (p.kind === 'jewellery') {
+          for (let i = 0; i < 3; i++) { d.box(1.8, 1.0, 0.8, -2.4 + i * 2.4, 0.5, 1.6, C('#f2e6c7')); d.box(1.8, 0.3, 0.8, -2.4 + i * 2.4, 1.15, 1.6, C('#cfe6ee')); }
+          for (let i = 0; i < 12; i++) d.ball(0.06, -3.6 + i * 0.65, 1.1, 1.6, C('#f2c230'));
+        } else if (p.kind === 'mobile') {
+          for (let i = 0; i < 14; i++) d.box(0.25, 0.45, 0.04, -3.5 + i * 0.55, 1.9, 7.6, C(i % 2 ? '#1a1a1f' : '#3a5a8a'));
+        }
+        if (p.kind !== 'jewellery') d.solid(6, 1, 0.8, 0, 0.5, 1.6, C('#80522e'));
+        finish(b, 'shop');
+        out.people.push({ name: p.keeper || '', at: local(f, 1.2, 0.18, 2.6), faceTo: local(f, 1.2, 0, -2), look: p.kind === 'textile' ? 'saree' : 'shirt' });
+        return 6;
+      },
+      hospital(f, p) {
+        const b = new T.Batch(), d = T.drawer(b, f, addCollider), white = C('#f7f7f2'), blue = C('#408ccc');
+        d.solid(18, 10, 14, 0, 5, 8, white);
+        d.box(18.1, 0.8, 14.1, 0, 3.4, 8, blue); d.box(18.1, 0.8, 14.1, 0, 6.6, 8, blue);
+        for (let fl = 0; fl < 3; fl++) for (let k = 0; k < 6; k++) d.box(1.4, 1.4, 0.08, -7 + k * 2.8, 1.8 + fl * 3.2, 0.96, C('#384f61'));
+        d.box(5, 0.3, 3, 0, 3, -0.5, white.scale(0.95)); d.box(2.6, 2.6, 0.1, 0, 1.3, 0.95, C('#59737f'));
+        d.box(2, 0.6, 0.12, 0, 8.6, 0.9, C('#d91a1f')); d.box(0.6, 2, 0.12, 0, 8.6, 0.9, C('#d91a1f'));
+        d.box(12, 1.2, 0.14, 0, 10.5, 0.9, C('#3373b3'));
+        const amb = T.M(5.5, 0, -2.5).multiply(f), ad = T.drawer(b, amb);
+        ad.box(4.6, 2, 2, 0, 1.3, 0, white); ad.box(4.62, 0.3, 2.02, 0, 1.2, 0, C('#d91a1f'));
+        for (const x of [1.5, -1.5]) for (const k of [-1, 1]) ad.cyl(0.38, 0.38, 0.25, x, 0.38, k * 0.95, C('#141414'), Math.PI / 2);
+        finish(b, 'hospital');
+        signAt([p.sign_ta || '', p.sign_en || 'HOSPITAL'], 11.6, 1.1, '#3373b3', ['#ffffff', '#ffffff'], f, 0, 10.5, 0.82, [0.42, 0.26]);
+        return 11;
+      },
+      temple(f) {
+        const b = new T.Batch(), d = T.drawer(b, f, addCollider);
+        d.solid(14, 4.2, 9, 0, 2.1, 4.5, C('#f2e0b8'));
+        d.box(2.6, 3.2, 0.1, 0, 1.6, -0.02, C('#2e1f14'));
+        const colors = ['#d92626', '#1a73cc', '#1a994d', '#f2b31a', '#b3339a'];
+        for (let i = 0; i < 8; i++) {
+          const s = 1 - i * 0.095, y = 4.9 + i * 1.4;
+          d.box(12.5 * s, 1.4, 7.5 * s, 0, y, 4.5, i % 2 ? C('#e6ad59') : C('#f5e0b3'));
+          const n = Math.floor(10 * s);
+          for (let k = 0; k < n; k++) d.box(0.45, 0.8, 0.25, -6 * s + 0.6 + k * (12 * s - 1.2) / Math.max(n - 1, 1), y, 4.5 - 3.75 * s - 0.12, C(colors[(k + i) % 5]));
+        }
+        d.box(6, 1.2, 1.6, 0, 16.2, 4.5, C('#e6ad59'));
+        for (const k of [-2, 0, 2]) { d.ball(0.3, k, 17.2, 4.5, C('#f2bf26')); d.cyl(0.02, 0.12, 0.7, k, 17.7, 4.5, C('#f2bf26')); }
+        for (const s of [1, -1]) for (let x = 7, k = 0; x < 20; x += 0.8, k++) d.solid(0.8, 2.8, 0.8, s * (x + 0.4), 1.4, 1, k % 2 ? C('#faf5eb') : C('#cc2e26'));
+        finish(b, 'temple');
+        for (let i = 0; i < 3; i++) out.people.push({ at: local(f, -3 + i * 3, 0, -3.5), faceTo: local(f, -3 + i * 3, 0, 0), look: i % 2 ? 'veshti' : 'saree' });
+        return 16;
+      },
+      bus_stand(f, p) {
+        const b = new T.Batch(), d = T.drawer(b, f, addCollider);
+        d.box(30, 0.12, 18, 0, 0.06, 9, C('#8f8a80'));
+        for (const x of [-12, -4, 4, 12]) for (const z of [2, 8]) d.cyl(0.15, 0.15, 4, x, 2, z, C('#d9d9d0'));
+        d.box(28, 0.3, 8, 0, 4.1, 5, C('#2f7a52'));
+        for (const x of [-10, -3, 4, 11]) d.box(3, 0.45, 0.6, x, 0.45, 6, C('#80522e'));
+        finish(b, 'busStand');
+        signAt([p.sign_ta || '', p.sign_en || 'BUS STAND'], 10, 1.2, '#1f5c3b', ['#ffffff', '#ffffff'], f, 0, 5, 0.95, [0.42, 0.26]);
+        out.parkedBuses = [local(f, -8, 0, 13), local(f, 6, 0, 13)].map(p2 => ({ at: p2, yaw: Math.atan2(BABYLON.Vector3.TransformNormal(V(1, 0, 0), f).z, BABYLON.Vector3.TransformNormal(V(1, 0, 0), f).x) }));
+        for (let i = 0; i < 5; i++) out.people.push({ at: local(f, -10 + i * 5, 0.12, 4), faceTo: local(f, -10 + i * 5, 0, -3), look: 'random' });
+        return 16;
+      },
+      market(f, p) {
+        const b = new T.Batch(), d = T.drawer(b, f, addCollider);
+        d.box(16, 0.1, 12, 0, 0.05, 6, C('#a39782'));
+        const veg = ['#3a9a2a', '#d93a1a', '#f2a01a', '#7a2a6a', '#e6d24a', '#2a7a3a'];
+        for (let i = 0; i < 6; i++) {
+          const x = -6 + (i % 3) * 6, z = 2.5 + Math.floor(i / 3) * 6;
+          d.box(3.4, 0.8, 1.6, x, 0.4, z, C('#80522e'));
+          for (let k = 0; k < 10; k++) d.ball(0.14, x - 1.4 + (k % 5) * 0.7, 0.92, z - 0.4 + Math.floor(k / 5) * 0.8, C(veg[(i + k) % veg.length]));
+          d.cyl(0.04, 0.04, 2.6, x, 1.3, z, C('#5a5a5a'));
+          d.cyl(0.05, 1.9, 0.6, x, 2.75, z, C(['#d9331f', '#2a6ad9', '#f2c21a'][i % 3]), 0, 0, 10);
+        }
+        finish(b, 'market');
+        signAt([p.sign_ta || '', p.sign_en || 'MARKET'], 7, 1, '#7a3a1a', ['#ffffff', '#ffffff'], f, 0, 3.6, 0.2, [0.4, 0.26]);
+        const ad = T.drawer(new T.Batch(), f);
+        for (let i = 0; i < 6; i++) out.people.push({ name: i === 0 ? 'Valli (vegetables)' : '', at: local(f, -6 + (i % 3) * 6, 0.1, 3.8 + Math.floor(i / 3) * 6), faceTo: local(f, -6 + (i % 3) * 6, 0, 0), look: i % 2 ? 'saree' : 'random' });
+        return 11;
+      },
+      school(f, p) {
+        const b = new T.Batch(), d = T.drawer(b, f, addCollider), yellow = C('#f2d27a');
+        d.solid(24, 7, 10, 0, 3.5, 14, yellow);
+        d.box(24.1, 0.5, 10.1, 0, 3.4, 14, C('#a63a26'));
+        for (let fl = 0; fl < 2; fl++) for (let k = 0; k < 8; k++) d.box(1.6, 1.4, 0.08, -10 + k * 2.85, 1.8 + fl * 3.3, 8.96, C('#384f61'));
+        d.box(24, 0.06, 9, 0, 0.04, 4, C('#c9a46a'));                          // playground
+        for (const x of [-11, 11]) { d.cyl(0.08, 0.08, 3, x, 1.5, 4, C('#e6e6e6')); }
+        d.cyl(0.05, 0.05, 8, -9, 4, 1, C('#d9d9d9'));                         // flag pole
+        d.box(1.2, 0.27, 0.02, -8.35, 7.6, 1, C('#f28c1a')); d.box(1.2, 0.27, 0.02, -8.35, 7.33, 1, C('#ffffff')); d.box(1.2, 0.27, 0.02, -8.35, 7.06, 1, C('#1a8a3a'));
+        d.solid(24, 1.4, 0.3, 0, 0.7, 0, C('#e6e0d0'));                        // compound wall with a gate gap
+        finish(b, 'school');
+        signAt([p.sign_ta || '', p.sign_en || 'SCHOOL'], 14, 1.2, '#a63a26', ['#ffffff', '#ffffff'], f, 0, 6.2, 8.85, [0.42, 0.26]);
+        for (let i = 0; i < 6; i++) out.people.push({ at: local(f, -8 + i * 3, 0, 4 + (i % 2)), faceTo: local(f, 0, 0, 4), look: 'kid' });
+        return 15;
+      },
+      church(f, p) {
+        const b = new T.Batch(), d = T.drawer(b, f, addCollider), white = C('#f7f5ee');
+        d.solid(10, 8, 18, 0, 4, 10, white);
+        d.box(10.4, 0.4, 18.4, 0, 8.2, 10, C('#c9c4b8'));
+        d.solid(4, 18, 4, 0, 9, 1.5, white);
+        d.cyl(0.02, 2.9, 6, 0, 21, 1.5, C('#d9d4c8'), 0, 0, 4, Math.PI / 4);
+        d.box(0.25, 2.2, 0.25, 0, 25, 1.5, C('#e6c23a')); d.box(1.3, 0.25, 0.25, 0, 25.5, 1.5, C('#e6c23a'));
+        d.box(1.6, 3, 0.1, 0, 1.5, -0.52, C('#5a3a26'));
+        for (const x of [-3, 3]) d.box(0.9, 2.2, 0.08, x, 4.5, 0.97, C('#3a6ab3'));
+        finish(b, 'church');
+        signAt([p.sign_en || 'CHURCH'], 3.6, 0.6, '#f7f5ee', ['#3a2a1a'], f, 0, 6, -0.52, [0.38]);
+        return 12;
+      },
+    };
+
+    // ---------------- the gate
+    if (town.gate) {
+      const g = town.gate, d0 = road.nearest(g.road, P(g.near)), t = road.dir(g.road, d0);
+      const f = frameAt(road.point(g.road, d0), t), b = new T.Batch(), d = T.drawer(b, f, addCollider);
+      const half = roads[g.road].width / 2 + 1.4;
+      for (const s of [1, -1]) { d.solid(1.2, 6, 1.2, s * half, 3, 0, C('#ede6d1')); d.box(1.5, 0.4, 1.5, s * half, 6.2, 0, C('#cc4033')); }
+      d.box(2 * half + 1.2, 1.6, 1, 0, 6.8, 0, C('#cc4033'));
+      d.box(2 * half + 1.6, 0.25, 1.1, 0, 7.7, 0, C('#f7c726'));
+      finish(b, 'gate');
+      signAt(['நம்ம ஊர் · OUR TOWN'], 2 * half + 0.6, 1.2, '#cc4033', ['#fff3cc'], f, 0, 6.8, -0.52, [0.5]);
+      signAt(['நம்ம ஊர் · OUR TOWN'], 2 * half + 0.6, 1.2, '#cc4033', ['#fff3cc'], f, 0, 6.8, 0.52, [0.5], true);
+      const p = road.point(g.road, d0); footprints.push([p.x, p.z, half + 2]);
+    }
+
+    // ---------------- places
+    for (const p of town.places) {
+      if (!roads[p.road] || !builders[p.type]) { console.warn('Skipping place', p); continue; }
+      const { f, d } = placeFrame(p);
+      const radius = builders[p.type](f, p);
+      const c = local(f, 0, 0, radius * 0.7);
+      const label = NAMES[p.type] || (p.sign_en || 'Shop').toLowerCase().replace(/(^|\s)\S/g, x => x.toUpperCase());
+      out.markers.push({ name: label, pos: local(f, 0, 0, 3), color: MARK[p.type] || '#ffffff', main: p.type === 'annachi_kadai' });
+      footprints.push([c.x, c.z, radius]);
+      if (p.type === 'annachi_kadai') { out.shopRoad = p.road; out.shopDistance = d; }
+    }
+
+    // ---------------- houses along every road, with a second row where there's room
+    const palms = new T.Batch();
+    function palm(x, z) {
+      const h = 5.5 + rnd() * 3.5, f = M(x, 0, z, (rnd() - 0.5) * 0.2, rnd() * 6.28, (rnd() - 0.5) * 0.2), d = T.drawer(palms, f);
+      d.cyl(0.12, 0.2, h, 0, h / 2, 0, C('#8c7052'), 0, 0, 7);
+      d.ball(0.28, 0, h, 0, C('#594d26'));
+      for (let i = 0; i < 4; i++) d.ball(0.12, Math.cos(i * 1.6) * 0.25, h - 0.25, Math.sin(i * 1.6) * 0.25, C('#6b8a26'));   // coconuts
+      for (let i = 0; i < 10; i++) {
+        const droop = 0.35 + rnd() * 0.4, a = i / 10 * 6.283;
+        const fr = M(0, 0, 1.2, droop, 0, 0).multiply(M(0, h - 0.9 * droop, 0, 0, a, 0)).multiply(f);
+        palms.add(BABYLON.VertexData.CreateBox({ width: 0.42, height: 0.04, depth: 2.8 }), fr, T.lerpColor(C('#2f7a2f'), C('#5a9a3a'), rnd()));
+      }
+      addCollider(0.4, h, 0.4, M(x, h / 2, z));
+    }
+    function house(b, f, w, floors, deep) {
+      const d = T.drawer(b, f, addCollider), h = floors * 3.2, color = C(pick(T.PALETTE.walls));
+      d.solid(w - 0.3, h, deep, 0, h / 2, deep / 2, color);
+      d.box(w - 0.1, 0.5, deep + 0.2, 0, h + 0.25, deep / 2, color.scale(0.92));
+      if (rnd() < 0.8) d.cyl(0.55, 0.55, 1.1, (rnd() - 0.5) * w / 2, h + 1.05, 2 + rnd() * 4, C('#121212'));
+      if (rnd() < 0.3) d.box(w * 0.5, 2.2, deep * 0.4, w * 0.15, h + 1.1, deep * 0.6, color.scale(0.96));   // room on the terrace
+      for (let fl = 0; fl < floors; fl++) {
+        for (const k of [-1, 1]) { d.box(1.1, 1.2, 0.08, k * w * 0.22, fl * 3.2 + 1.8, -0.04, C('#384d5c')); d.box(1.3, 0.12, 0.3, k * w * 0.22, fl * 3.2 + 2.5, -0.15, color.scale(0.8)); }
+        if (fl > 0 && rnd() < 0.5) { d.box(w * 0.6, 0.15, 1, 0, fl * 3.2 + 0.1, -0.5, color.scale(0.85)); d.box(w * 0.6, 0.8, 0.06, 0, fl * 3.2 + 0.55, -1, color.scale(0.75)); }
+      }
+      const shutter = rnd() < 0.5;
+      d.box(shutter ? 2.4 : 1, 2.2, 0.08, 0, 1.1, -0.04, shutter ? C('#8c9499') : C('#6b4226'));
+      if (rnd() < 0.25) d.box(w - 0.4, 0.6, 0.1, 0, 2.7, -0.1, C(pick(['#d9331f', '#2a6ad9', '#1a8a3a', '#f2a01a'])));   // a little shop board
+    }
+    for (const r of Object.values(roads)) {
+      const b = new T.Batch(), total = road.length(r.id);
+      for (const s of [1, -1]) for (const row of [0, 1]) {
+        for (let d = 6; d < total - 6;) {
+          const w = 6 + rnd() * 3.5, mid = d + w / 2, o = road.left(r.id, mid).scale(s), deep = 8 + rnd() * 3;
+          const front = road.point(r.id, mid).add(o.scale(r.width / 2 + FOOT + 0.3 + row * 13));
+          const c = front.add(o.scale(deep / 2)), rad = Math.max(w, deep) * 0.55;
+          if ((row === 0 || rnd() < 0.7) && free(c.x, c.z, rad) && !road.nearOther(r.id, c, deep / 2 + FOOT + 1)) {
+            house(b, frameAt(front, o), w, 1 + Math.floor(rnd() * (row ? 2 : 3)), deep);
+            footprints.push([c.x, c.z, rad]);
+            if (row === 0 && rnd() < 0.35) { const pp = front.subtract(o.scale(0.9)).add(road.dir(r.id, mid).scale(w / 2)); palm(pp.x, pp.z); }
+          }
+          d += w;
+        }
+      }
+      finish(b, 'houses_' + r.id);
+    }
+
+    // ---------------- fields, groves, the beach
+    const land = new T.Batch(), ld = T.drawer(land, BABYLON.Matrix.Identity());
+    for (const [x, z, w, dd] of town.fields || []) {
+      ld.box(w, 0.06, dd, x, 0.03, z, C('#6fa84a'));
+      for (let k = -w / 2; k <= w / 2; k += 12) ld.box(0.4, 0.14, dd, x + k, 0.07, z, C('#8c7f5a'));
+    }
+    const seaX = (town.sea || {}).starts_at_x || 178;
+    ld.box(36, 0.05, 2000, seaX - 16, 0.02, 0, C('#eedcae'));
+    ld.box(3, 0.06, 2000, seaX - 0.5, 0.03, 0, C('#f7f7f2'));
+    finish(land, 'fields', false);
+    for (const [x, z, rad, n] of town.palm_groves || []) for (let i = 0; i < n; i++) {
+      const px = x + (rnd() * 2 - 1) * rad, pz = z + (rnd() * 2 - 1) * rad;
+      if (!road.onAny(V(px, 0, pz), 3) && free(px, pz, 1.5)) palm(px, pz);
+    }
+    for (let z = -150; z < 170; z += 6 + rnd() * 6) { const px = seaX - 18 - rnd() * 16; if (!road.onAny(V(px, 0, z), 3)) palm(px, z); }
+    finish(palms, 'palms');
+
+    // people walking: footpaths of each road
+    for (const spec of town.people || []) {
+      if (!roads[spec.road]) continue;
+      const r = roads[spec.road], total = road.length(spec.road);
+      for (let k = 0; k < spec.count; k++) {
+        const a = 4 + rnd() * total * 0.6, b = Math.min(total - 4, a + 25 + rnd() * 50);
+        out.walkPaths.push({ road: spec.road, a, b, offset: (k % 2 ? 1 : -1) * (r.width / 2 + 0.9 + rnd() * 1.1) });
+      }
+    }
+
+    // junctions, so traffic can turn from one road into another
+    out.junctions = [];
+    const ids = Object.keys(roads);
+    for (const a of ids) for (const b of ids) if (a < b) {
+      const ra = roads[a];
+      let best = Infinity, ia = 0;
+      ra.pts.forEach((p, i) => { const dd = road.distance(b, p); if (dd < best) { best = dd; ia = i; } });
+      if (best < 2.5) {
+        const p = ra.pts[ia];
+        out.junctions.push({ p, roads: [[a, ra.len[ia]], [b, road.nearest(b, p)]] });
+      }
+    }
+    const sp = town.spawn || { road: ids[0], near: [0, 0] }, sd = road.nearest(sp.road, P(sp.near));
+    out.spawn = road.point(sp.road, sd); out.spawnDir = road.dir(sp.road, sd);
+    return out;
+  };
+})(window.T);

@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Godown · Vetri</title>
+<style>
+  :root { --cream: #fff4e0; --card: #fff9ef; --line: #eadbc2; --teal: #1f6f78; --teal-d: #17555c; --ink: #2b2118; --muted: #6f6359; --yellow: #ffc93c; --green: #15803d; --red: #c8421c; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.45 Poppins, "Noto Sans Tamil", system-ui, sans-serif; background: var(--cream); color: var(--ink); }
+  header { background: var(--teal); color: #fff; padding: 14px 22px; display: flex; align-items: baseline; gap: 12px; position: sticky; top: 0; }
+  header b { color: var(--yellow); font-size: 20px; } header span { font-size: 18px; font-weight: 600; } header small { margin-left: auto; opacity: .85; }
+  main { padding: 16px 22px 30px; display: grid; gap: 16px; grid-template-columns: 1.1fr 1fr; }
+  @media (max-width: 760px) { main { grid-template-columns: 1fr; } }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; }
+  h2 { margin: 0 0 10px; font-size: 13px; text-transform: uppercase; letter-spacing: .05em; color: var(--teal-d); }
+  .big { font-size: 22px; font-weight: 700; margin: 2px 0 6px; }
+  .muted { color: var(--muted); }
+  .row { display: flex; align-items: center; gap: 10px; padding: 7px 0; border-bottom: 1px solid var(--line); } .row:last-child { border-bottom: 0; }
+  .tag { font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 99px; white-space: nowrap; }
+  .tag.in { background: #dcfce7; color: var(--green); } .tag.wait { background: #fdf0d8; color: #a86a00; } .tag.done { background: var(--teal); color: #fff; }
+  .bar { flex: 1; height: 10px; background: #f3e6cd; border-radius: 99px; overflow: hidden; } .bar i { display: block; height: 100%; background: var(--teal); }
+  .bar.low i { background: var(--red); }
+  .name { width: 46%; } .have { width: 70px; text-align: right; font-variant-numeric: tabular-nums; }
+  .say { margin: 6px 0; padding: 8px 12px; border-radius: 12px; max-width: 92%; } .say b { display: block; font-size: 12px; }
+  .say.vetri { background: #e7f4f2; border: 1px solid #b9dcd7; } .say.vetri b { color: var(--teal); }
+  .say.selvam { background: #fff; border: 1px solid var(--line); margin-left: auto; } .say.selvam b { color: var(--red); }
+  #off { display: none; padding: 40px; text-align: center; }
+</style>
+</head>
+<body>
+<header><b>Annachi Kadai</b><span>Godown · stock</span><small id="clock"></small></header>
+<div id="off"><p class="big">Waiting for the shop…</p><p class="muted">This tablet shows the godown live from Vetri.</p></div>
+<main id="app">
+  <section>
+    <h2>The lorry</h2>
+    <div id="lorry"></div>
+    <h2 style="margin-top:16px">At this tablet</h2>
+    <div id="talk"><p class="muted">When Selvam has carried the cartons in, he comes here and tells Vetri what they are.</p></div>
+  </section>
+  <section>
+    <h2>Stock, lowest first</h2>
+    <div id="stock"></div>
+  </section>
+</main>
+<script>
+  // The godown's app: Vetri's view of the stock room. Live from the shop's own data every two seconds.
+  const $ = id => document.getElementById(id);
+  const esc = t => String(t ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  let after = 0; const said = [];
+  async function tick() {
+    try {
+      const r = await fetch('/vetri?after=' + after, { cache: 'no-store' });
+      const d = await r.json();
+      for (const e of d.events || []) {
+        after = Math.max(after, e.id);
+        const m = e.kind === 'talk' && e.text.match(/^(Vetri|Selvam) to (?:Selvam|Vetri): (.+)$/);
+        if (m) { said.push({ who: m[1].toLowerCase(), text: m[2] }); if (said.length > 6) said.shift(); }
+      }
+      const v = d.views; if (!v) throw 0;
+      $('off').style.display = 'none'; $('app').style.display = '';
+      const L = v.lorry || {};
+      $('lorry').innerHTML = L.here
+        ? `<p class="big">${L.phase === 'done' ? 'All recorded' : L.phase === 'review' ? 'Selvam is telling Vetri what came' : 'Unloading'}</p>`
+          + L.bill.map((b, i) => {
+              const tag = i >= L.done.length ? '<span class="tag wait">on the lorry</span>' : L.phase === 'done' ? '<span class="tag done">recorded</span>' : '<span class="tag in">counted on camera</span>';
+              return `<div class="row">${tag}<span>${i < L.done.length && L.phase !== 'done' ? 'Carton ' + (i + 1) : esc(b)}</span></div>`;
+            }).join('')
+        : `<p class="big">No lorry right now</p><p class="muted">The camera over the shutter counts every carton that comes in.</p>`;
+      $('talk').innerHTML = said.length ? said.map(s => `<div class="say ${s.who}"><b>${s.who === 'vetri' ? 'Vetri' : 'Selvam'}</b>${esc(s.text)}</div>`).join('')
+        : '<p class="muted">When Selvam has carried the cartons in, he comes here and tells Vetri what they are.</p>';
+      $('stock').innerHTML = (v.stock || []).map(x => `<div class="row"><span class="name">${esc(x.name)}</span>
+        <span class="bar ${x.percent < 60 ? 'low' : ''}"><i style="width:${Math.min(100, x.percent)}%"></i></span><span class="have">${esc(x.have)}</span></div>`).join('');
+      $('clock').textContent = 'live · ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    } catch (e) { $('off').style.display = 'block'; $('app').style.display = 'none'; }
+  }
+  tick(); setInterval(tick, 2000);
+</script>
+</body>
+</html>

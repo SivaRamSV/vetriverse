@@ -1,0 +1,293 @@
+{
+  "name": "Our Town",
+  "about": "A small, busy Kanyakumari-district bazaar. One main street packed with shops, a lane to the market, a road up to the temple below the hills, the sea at the east end. Positions are in metres. 'side' is left or right of the road's direction.",
+  "seed": 1987,
+  "sea": {
+    "starts_at_x": 190
+  },
+  "mountains": {
+    "from_z": -110,
+    "to_z": -520,
+    "height": 250
+  },
+  "roads": [
+    {
+      "id": "main",
+      "name": "Bazaar Road",
+      "width": 8,
+      "points": [
+        [
+          -135,
+          6
+        ],
+        [
+          -95,
+          1
+        ],
+        [
+          -55,
+          -3
+        ],
+        [
+          -20,
+          -2
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          30,
+          4
+        ],
+        [
+          62,
+          10
+        ],
+        [
+          100,
+          15
+        ],
+        [
+          140,
+          14
+        ],
+        [
+          182,
+          10
+        ]
+      ]
+    },
+    {
+      "id": "market_lane",
+      "name": "Market Lane",
+      "width": 5.5,
+      "points": [
+        [
+          -55,
+          -3
+        ],
+        [
+          -59,
+          26
+        ],
+        [
+          -54,
+          56
+        ]
+      ]
+    },
+    {
+      "id": "temple_road",
+      "name": "Temple Road",
+      "width": 5.5,
+      "points": [
+        [
+          62,
+          10
+        ],
+        [
+          66,
+          -22
+        ],
+        [
+          62,
+          -56
+        ]
+      ]
+    }
+  ],
+  "gate": {
+    "road": "main",
+    "near": [
+      -122,
+      4
+    ]
+  },
+  "spawn": {
+    "road": "main",
+    "near": [
+      -131,
+      5
+    ]
+  },
+  "places": [
+    {
+      "type": "annachi_kadai",
+      "road": "main",
+      "near": [
+        0,
+        0
+      ],
+      "side": "left"
+    },
+    {
+      "type": "tea_stall",
+      "road": "main",
+      "near": [
+        14,
+        2
+      ],
+      "side": "right",
+      "keeper": "Ravi"
+    },
+    {
+      "type": "shop",
+      "kind": "pharmacy",
+      "road": "main",
+      "near": [
+        -13,
+        -1
+      ],
+      "side": "right",
+      "sign_ta": "வேலன் மெடிக்கல்ஸ்",
+      "sign_en": "VELAN MEDICALS",
+      "colour": "#1a804d",
+      "keeper": "Velan"
+    },
+    {
+      "type": "shop",
+      "kind": "textile",
+      "road": "main",
+      "near": [
+        -28,
+        -2
+      ],
+      "side": "left",
+      "sign_ta": "ஸ்ரீ லக்ஷ்மி ஜவுளி",
+      "sign_en": "SRI LAKSHMI TEXTILES",
+      "colour": "#9e1a47",
+      "keeper": "Selvi"
+    },
+    {
+      "type": "shop",
+      "kind": "jewellery",
+      "road": "main",
+      "near": [
+        -40,
+        -3
+      ],
+      "side": "right",
+      "sign_ta": "தங்கம் ஜுவல்லர்ஸ்",
+      "sign_en": "THANGAM JEWELLERS",
+      "colour": "#b38f1a",
+      "keeper": "Thangam"
+    },
+    {
+      "type": "shop",
+      "kind": "bakery",
+      "road": "main",
+      "near": [
+        28,
+        4
+      ],
+      "side": "left",
+      "sign_ta": "அய்யங்கார் பேக்கரி",
+      "sign_en": "IYENGAR BAKERY",
+      "colour": "#d9731a",
+      "keeper": "Ramesh"
+    },
+    {
+      "type": "shop",
+      "kind": "mobile",
+      "road": "main",
+      "near": [
+        40,
+        6
+      ],
+      "side": "right",
+      "sign_ta": "ஜோதி மொபைல்ஸ்",
+      "sign_en": "JOTHI MOBILES",
+      "colour": "#1f5fb3",
+      "keeper": "Jothi"
+    },
+    {
+      "type": "bus_stand",
+      "road": "main",
+      "near": [
+        -92,
+        1
+      ],
+      "side": "right",
+      "sign_ta": "பேருந்து நிலையம்",
+      "sign_en": "BUS STAND"
+    },
+    {
+      "type": "market",
+      "road": "market_lane",
+      "near": [
+        -58,
+        26
+      ],
+      "side": "right",
+      "sign_ta": "காய்கறி சந்தை",
+      "sign_en": "VEGETABLE MARKET"
+    },
+    {
+      "type": "temple",
+      "road": "temple_road",
+      "at": "end"
+    }
+  ],
+  "fields": [
+    [
+      -120,
+      -70,
+      90,
+      50
+    ],
+    [
+      110,
+      -60,
+      60,
+      50
+    ],
+    [
+      -20,
+      85,
+      110,
+      45
+    ]
+  ],
+  "palm_groves": [
+    [
+      125,
+      -30,
+      25,
+      22
+    ],
+    [
+      -120,
+      50,
+      28,
+      20
+    ],
+    [
+      120,
+      60,
+      28,
+      20
+    ],
+    [
+      10,
+      -70,
+      30,
+      18
+    ]
+  ],
+  "people": [
+    {
+      "road": "main",
+      "count": 24
+    },
+    {
+      "road": "market_lane",
+      "count": 6
+    },
+    {
+      "road": "temple_road",
+      "count": 5
+    }
+  ],
+  "traffic": []
+}
