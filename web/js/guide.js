@@ -1,4 +1,4 @@
-// Vetri, the AI agent, as a little drone that flies above your shoulder. Copies of Vetri work in the town's
+// Vetri, the AI agent, as a small floating companion beside your shoulder. Copies of Vetri work in the town's
 // shops (one runs Annachi Kadai's orders); this copy is your guide. Press Tab or tap it to ask: take me to
 // the shops where I work, give me a tour, or what can I do here.
 (function (T) {
@@ -6,36 +6,37 @@
   const $ = id => document.getElementById(id);
 
   const STOP_TALK = {
-    'Town gate': 'Welcome to Our Town. This is the bazaar road. Every shop you see runs on real people, and some of them have an AI helper.',
-    'Bus stand': 'The bus stand. Buses to Nagercoil and Kanyakumari leave from here. Soon, an AI agent will tell people when their bus is really coming.',
+    'Town gate': 'Welcome to Vetri World. This is the bazaar road. Every shop you see runs on real people, and some of them have an AI helper.',
+    'Bus stand': 'The bus stand. Buses to the beach and the hills leave from here. Soon, an AI agent will tell people when their bus is really coming.',
     'Annachi Kadai': 'Annachi Kadai. Annachi has run this shop since 1987. Another copy of me works inside: I take his WhatsApp orders, check the stock and make the bills. Walk in through the glass doors and you will see me on the big screen.',
     'Tea stall': "Ravi's tea stall. No AI here yet. Just very good tea.",
     'Vegetable market': "The vegetable market. Valli sells here every morning. She is next on the list for an AI helper.",
-    'Temple': 'The temple, below the hills. That is the end of the tour. Press Tab any time and I will take you back to Annachi Kadai.',
+    'Temple': 'The temple, below the hills. That is the end of the tour. Open the menu any time and I will take you back to Annachi Kadai.',
   };
 
   T.Guide = class {
     constructor(scene, built, actions) {
       this.scene = scene; this.built = built; this.actions = actions;
       this.tour = null; this.t = 0;
-      // the drone: a small body, four arms with spinning rotors, a glowing eye
+      // the companion: a white shell floating in the air, a dark glass face with two bright eyes, and a ring of light turning around it
       const root = new BABYLON.TransformNode('vetriGuide', scene);
-      const m = (hex, glow) => { const x = new BABYLON.StandardMaterial('vz' + hex, scene); x.diffuseColor = C(hex); if (glow) { x.emissiveColor = C(hex); x.disableLighting = true; } return x; };
-      const body = BABYLON.MeshBuilder.CreateSphere('vzBody', { diameter: 0.32, segments: 12 }, scene);
-      body.scaling = V(1, 0.55, 1.2); body.material = m('#f2f2f0'); body.parent = root;
-      const band = BABYLON.MeshBuilder.CreateTorus('vzBand', { diameter: 0.3, thickness: 0.03, tessellation: 24 }, scene);
-      band.material = m('#ffc93c', true); band.parent = root; band.scaling = V(1, 1, 1.2);
-      const eye = BABYLON.MeshBuilder.CreateSphere('vzEye', { diameter: 0.09, segments: 8 }, scene);
-      eye.material = m('#3ddc84', true); eye.parent = root; eye.position = V(0, 0, 0.17);
-      this.rotors = [];
-      for (let i = 0; i < 4; i++) {
-        const a = Math.PI / 4 + i * Math.PI / 2, x = Math.sin(a) * 0.26, z = Math.cos(a) * 0.26;
-        const arm = BABYLON.MeshBuilder.CreateBox('vzArm', { width: 0.03, height: 0.03, depth: 0.28 }, scene);
-        arm.material = m('#2b2b2b'); arm.parent = root; arm.position = V(x / 2, 0.02, z / 2); arm.rotation.y = a;
-        const rotor = BABYLON.MeshBuilder.CreateBox('vzRotor', { width: 0.24, height: 0.006, depth: 0.03 }, scene);
-        rotor.material = m('#555555'); rotor.parent = root; rotor.position = V(x, 0.06, z);
-        this.rotors.push(rotor);
+      const m = (name, hex, glow, alpha = 1) => { const x = new BABYLON.StandardMaterial(name, scene); x.diffuseColor = C(hex); x.specularColor = C(glow ? '#000000' : '#ffffff'); x.specularPower = 90; x.emissiveColor = glow ? C(hex) : C(hex).scale(0.16); if (glow) x.disableLighting = true; x.alpha = alpha; return x; };
+      const shell = m('vzShell', '#f3f5f8'), glass = m('vzGlass', '#0b1020'), cyan = m('vzCyan', '#6ff2ff', true), gold = m('vzGold', '#ffc93c', true), dark = m('vzDark', '#2a3142');
+      const head = new BABYLON.TransformNode('vzHead', scene); head.parent = root;
+      const part = (mesh, mat, x, y, z, parent = head) => { mesh.material = mat; mesh.parent = parent; mesh.position.set(x, y, z); return mesh; };
+      const body = part(BABYLON.MeshBuilder.CreateSphere('vzBody', { diameter: 0.34, segments: 14 }, scene), shell, 0, 0, 0); body.scaling.set(1.08, 0.94, 1);
+      part(BABYLON.MeshBuilder.CreateSphere('vzFace', { diameter: 0.29, segments: 14 }, scene), glass, 0, 0.005, 0.052).scaling.set(1.0, 0.74, 0.86);
+      this.eyes = [-1, 1].map(i => { const e = part(BABYLON.MeshBuilder.CreateSphere('vzEye', { diameter: 0.05, segments: 16 }, scene), cyan, i * 0.052, 0.014, 0.166); e.scaling.set(0.8, 1.25, 0.4); e.rotation.y = i * 0.3; return e; });
+      for (const i of [-1, 1]) {   // the ears: small pods with a line of light
+        const ear = part(BABYLON.MeshBuilder.CreateCylinder('vzEar', { diameter: 0.13, height: 0.035, tessellation: 32 }, scene), dark, i * 0.187, 0, 0); ear.rotation.z = Math.PI / 2;
+        part(BABYLON.MeshBuilder.CreateTorus('vzEarLight', { diameter: 0.09, thickness: 0.012, tessellation: 32 }, scene), gold, i * 0.207, 0, 0).rotation.z = Math.PI / 2;
       }
+      part(BABYLON.MeshBuilder.CreateCylinder('vzStem', { diameter: 0.01, height: 0.07, tessellation: 8 }, scene), dark, 0, 0.185, -0.02);
+      part(BABYLON.MeshBuilder.CreateSphere('vzTip', { diameter: 0.028, segments: 12 }, scene), gold, 0, 0.226, -0.02);
+      this.ring = part(BABYLON.MeshBuilder.CreateTorus('vzRing', { diameter: 0.56, thickness: 0.011, tessellation: 40 }, scene), cyan, 0, -0.03, 0, root);
+      this.sat = part(BABYLON.MeshBuilder.CreateSphere('vzSat', { diameter: 0.036, segments: 12 }, scene), gold, 0.28, 0, 0, this.ring);
+      this.jet = part(BABYLON.MeshBuilder.CreateCylinder('vzJet', { diameterTop: 0.12, diameterBottom: 0.02, height: 0.12, tessellation: 24 }, scene), m('vzJetMat', '#6ff2ff', true, 0.35), 0, -0.215, 0, root);
+      this.head = head;
       root.getChildMeshes().forEach(c => { c.isPickable = true; c.metadata = { guide: true }; });
       this.root = root; this.body = body;
       root.position = built.spawn.add(V(0, 3, 0));
@@ -59,7 +60,7 @@
     toggle() { this.isOpen ? this.close() : this.open(); }
     // like GTA's menus: the world goes black and white and slows down behind the menu
     open() { if (!this.isOpen) this.actions.menuOpened && this.actions.menuOpened(); $('guide').style.display = 'block'; this.menu(this.tour ? 'touring' : 'main'); }
-    close() { if (this.isOpen) this.actions.menuClosed && this.actions.menuClosed(); $('guide').style.display = 'none'; }
+    close() { clearTimeout(this.film); $('guideShow').textContent = ''; if (this.isOpen) this.actions.menuClosed && this.actions.menuClosed(); $('guide').style.display = 'none'; }
     // up/down and Enter to choose, like a game menu
     key(code) {
       if (!this.isOpen) return false;
@@ -75,12 +76,20 @@
     // what the drone says, and the choices it offers
     menu(which) {
       const say = $('guideSay'), opts = $('guideOpts');
-      const choices = {
+      $('guide').classList.remove('show');
+      const name = this.actions.name(), choices = {
+        hello: [`Vanakkam${name ? ' ' + name : ''}! I am Vetri, an AI agent. Do you want a guided tour? I will show you how a typical order works in Annachi Kadai. It takes under two minutes, and you only have to watch.`, [
+          ['Yes, show me', () => this.showOrder(0)],
+          ['No, I will explore on my own', () => this.close()],
+          ['What else can I do here?', () => this.menu('main')],
+        ]],
         main: ['Vanakkam! I am Vetri, an AI agent. Copies of me work in the shops of this town, and this one is your guide. Right now I am switched on in Annachi Kadai, where I take the orders. What would you like?', [
+          ['Guided tour: how an order works', () => this.showOrder(0)],
           ['Ask me anything', () => { this.close(); this.actions.askGuide(); }],
           ['Take me to the shops where I work', () => this.menu('shops')],
           ['Give me a tour of the town', () => this.startTour()],
           ['What can I do here?', () => this.menu('help')],
+          ['I will explore on my own', () => this.close()],
         ]],
         shops: ['Here is where I am working. Go in, talk to Annachi, and see how the shop runs with me:', [
           ['Annachi Kadai · I take the orders here', () => { this.close(); this.actions.goInsideShop(); }],
@@ -89,10 +98,10 @@
           ['Back', () => this.menu('main')],
         ]],
         help: ['Here is what you can do:', [
-          ['↑ walk, ← → turn, Shift run, Space jump', null],
+          [T.isTouch ? 'Use the circle to walk and turn, drag to look, pinch to zoom' : '↑ walk, ← → turn, Shift run, Space jump', null],
           ['Walk into a yellow circle to go inside', null],
-          ["E at Annachi's counter: talk and order", null],
-          ['C your own eyes, M the map, G me', null],
+          [T.isTouch ? "At Annachi's counter, tap Talk to order" : "E at Annachi's counter: talk and order", null],
+          [T.isTouch ? 'The buttons on the left: your phone, the map, your eyes, god view' : 'C your own eyes, M the map, G god view', null],
           ['Back', () => this.menu('main')],
         ]],
         touring: [`We are on the tour. Next stop: ${this.tour ? this.stops[this.tour.i].name : ''}.`, [
@@ -101,7 +110,11 @@
           ['Close', () => this.close()],
         ]],
       };
-      const [text, list] = choices[which];
+      this.list(...choices[which]);
+    }
+    list(text, list) {
+      const say = $('guideSay'), opts = $('guideOpts');
+      clearTimeout(this.film); $('guideShow').textContent = '';
       say.textContent = text;
       opts.innerHTML = '';
       for (const [label, fn] of list) {
@@ -111,12 +124,52 @@
       }
       const first = opts.querySelector('button:not(:disabled)'); if (first) setTimeout(() => first.focus(), 0);
     }
-    speak(text) { if (!this.isOpen) this.actions.menuOpened && this.actions.menuOpened(); $('guide').style.display = 'block'; $('guideSay').textContent = text; $('guideOpts').innerHTML = ''; const b = document.createElement('button'); b.type = 'button'; b.textContent = this.tour ? 'OK, lead on' : 'Thanks'; b.onclick = () => this.close(); $('guideOpts').appendChild(b); setTimeout(() => b.focus(), 0); }
+    speak(text) { clearTimeout(this.film); $('guideShow').textContent = ''; if (!this.isOpen) this.actions.menuOpened && this.actions.menuOpened(); $('guide').style.display = 'block'; $('guideSay').textContent = text; $('guideOpts').innerHTML = ''; const b = document.createElement('button'); b.type = 'button'; b.textContent = this.tour ? 'OK, lead on' : 'Thanks'; b.onclick = () => this.close(); $('guideOpts').appendChild(b); setTimeout(() => b.focus(), 0); }
+
+    greet() { this.open(); this.menu('hello'); }   // when you walk into the town
+    // the guided tour plays by itself, like a short film: an example order, each step where it happens in the shop
+    showOrder(i) {
+      const a = this.actions;
+      if (i === 0) a.menuClosed();
+      const steps = [
+        { at: 'counter', say: 'Come with me. Right now, one shop in this town works with an AI agent: Annachi Kadai. This is Annachi. Raja packs, Mani delivers, and Selvam looks after the godown. I am Vetri: I take the orders and keep the stock.' },
+        { at: 'counter', say: 'Say you are a customer. You want 2 kg of rice and 2 litres of oil. You just send a WhatsApp message, the way you talk. It looks like this.', chat: [['you', 'Anna, 2 kg ponni arisi, 2 litre sunflower oil venum']] },
+        { at: 'counter', tablet: 'annachi', say: "I read it, check the shelves and make the bill: rice ₹96, oil ₹320, total ₹416. This is Annachi's own tablet, live from the shop. I ask him only when I need his okay." },
+        { at: 'counter', say: 'A walk-in order works the same way. You tell Annachi what you want, he tells me, and I make the bill. WhatsApp or counter, every order goes into one list.' },
+        { at: 'packing', say: 'Raja gets that list on his tablet: what to take, how much, and from which shelf. He ticks each item as he packs, so nothing is forgotten.' },
+        { at: 'rack', say: 'The packed bag waits on this rack. Mani takes all the waiting bags in one trip, and the customer gets the bill on WhatsApp.', chat: [['vetri', 'Unga order pack aayiduchu: Ponni rice 2 kg, Sunflower oil 2 L. Bill ₹416. Seekiram veetuku varum.']] },
+        { at: 'godown', lorry: true, say: "When something runs low, I notice before the shelf is empty. The wholesaler's lorry brings more, Selvam carries the cartons in, the camera over the shutter counts them, and I update the stock." },
+      ];
+      if (i >= steps.length) {
+        a.tablet(null); a.goSpot('counter'); a.film('counter'); this.shotAt = 'counter';
+        this.list('That is how a shop runs with an AI agent. Do you want to try it yourself?', [
+          ['Talk to Annachi and order', () => { this.close(); a.counter(); }],
+          ['Send a WhatsApp order', () => { this.close(); a.phone(); }],
+          ['Back', () => this.showOrder(steps.length - 1)],
+          ['Watch it again', () => this.showOrder(0)],
+          ['I will explore on my own', () => this.close()],
+        ]);
+        $('guide').classList.add('show'); return;
+      }
+      const s = steps[i], go = () => { a.tablet(null); this.showOrder(i + 1); };
+      if (i === 0 || this.shotAt !== s.at) { a.goSpot(s.at); a.film(s.at); }
+      this.shotAt = s.at;
+      if (s.lorry) a.lorry();
+      const back = () => { a.tablet(null); this.showOrder(i - 1); };
+      this.list(s.say, [['Next', go], ...(i ? [['Back', back]] : []), ['Skip the tour', () => { a.tablet(null); this.close(); }]]);
+      $('guide').classList.add('show');
+      const show = $('guideShow');
+      for (const [who, text] of s.chat || []) { const p = document.createElement('p'); p.className = who; p.textContent = text; show.appendChild(p); }
+      if (s.tablet) a.tablet(s.tablet);
+      const wait = s.lorry ? 19000 : 3500 + s.say.split(' ').length * 300 + (s.chat ? 2500 : 0);   // time to read it without hurrying
+      const bar = document.createElement('i'); bar.style.animationDuration = wait + 'ms'; show.appendChild(bar);
+      this.film = setTimeout(go, wait);
+    }
 
     startTour() {
       this.actions.goOutside();
       this.tour = { i: 0, arrived: false };
-      this.speak('Follow me! I will fly to each place and wait for you there. ' + STOP_TALK['Town gate']);
+      $('guide').classList.remove('show'); this.speak('Follow me! I will fly to each place and wait for you there. ' + STOP_TALK['Town gate']);
       this.tour.i = 1;
     }
     next(skip) {
@@ -129,7 +182,11 @@
     // follow you, or lead the tour; returns a line for the top of the screen while touring
     update(dt, you, heading, indoors) {
       this.t += dt;
-      for (const r of this.rotors) r.rotation.y += dt * 40;
+      const still = this.last && BABYLON.Vector3.Distance(this.last, you) < 0.02 * Math.max(1, dt * 60); this.last = you.clone();
+      this.calm = still ? (this.calm || 0) + dt : 0;   // how long you have been standing
+      this.ring.rotation.set(0.35 + Math.sin(this.t * 0.9) * 0.12, this.t * 1.6, 0);
+      this.jet.scaling.y = 0.85 + Math.sin(this.t * 11) * 0.15;
+      const blink = this.t % 4.2 < 0.13 ? 0.12 : 1.25; for (const e of this.eyes) e.scaling.y = blink;
       const facing = V(Math.sin(heading), 0, Math.cos(heading)), right = V(Math.cos(heading), 0, -Math.sin(heading));
       let target, line = null;
       if (this.tour && !indoors) {
@@ -145,13 +202,19 @@
           this.next(false);
         }
       } else {
-        target = you.add(facing.scale(-0.9)).add(right.scale(0.75)).add(V(0, indoors ? 2.1 : 2.4, 0));
+        target = you.add(facing.scale(indoors ? 0.7 : 0.25)).add(right.scale(indoors ? 0.62 : 0.72)).add(V(0, indoors ? 1.85 : 2.0, 0));   // beside your head, a little above it
       }
       const pos = this.root.position, k = Math.min(1, dt * 2.5);
+      const size = this.root.scaling.x + ((indoors ? 0.55 : 1) - this.root.scaling.x) * k; this.root.scaling.setAll(size);   // smaller indoors, where the camera is close
       pos.copyFrom(BABYLON.Vector3.Lerp(pos, target, k));
-      pos.y += Math.sin(this.t * 2.4) * 0.004;
+      const shot = this.actions.filmSpot && this.actions.filmSpot();
+      if (shot) { pos.copyFrom(shot.at); this.root.scaling.setAll(shot.size); pos.y += Math.sin(this.t * 2.4) * 0.01; }
+      else pos.y += Math.sin(this.t * 2.4) * 0.003;
       const look = this.tour && !indoors ? this.stops[this.tour.i].pos.subtract(pos) : facing;
-      this.root.rotation.y = Math.atan2(look.x, look.z);
+      const cam = this.scene.activeCamera, toCam = cam.globalPosition.subtract(pos), greet = this.isOpen || (!this.tour && this.calm > 0.8 && toCam.length() < 14);   // when you stop, it turns round and looks at you
+      let turn = (greet ? Math.atan2(toCam.x, toCam.z) : Math.atan2(look.x, look.z)) - this.root.rotation.y; turn = Math.atan2(Math.sin(turn), Math.cos(turn));
+      this.root.rotation.y += turn * Math.min(1, dt * 5);
+      this.head.rotation.x = greet ? -Math.atan2(toCam.y, Math.hypot(toCam.x, toCam.z)) * 0.7 : 0.08;
       this.root.rotation.z = Math.sin(this.t * 1.7) * 0.06;
       return line;
     }

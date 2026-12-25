@@ -5,3 +5,6 @@ __pycache__/
 *.db-wal
 .env
 .DS_Store
+settings.local
+visitors/
+*.csv

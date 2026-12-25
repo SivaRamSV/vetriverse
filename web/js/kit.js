@@ -73,6 +73,27 @@ window.T = window.T || {};
   };
 
   // Smooth value noise with several octaves, for hills.
+  // generated surface textures (no downloads): a light grain for the land, and asphalt for the roads
+  T.surfaceTexture = (scene, kind) => {
+    const N = 512, t = new BABYLON.DynamicTexture('surf_' + kind, { width: N, height: N }, scene, true), g = t.getContext(), img = g.createImageData(N, N), d = img.data;
+    const rnd = T.random(kind === 'asphalt' ? 71 : 29), blob = new Float32Array(N * N);
+    // soft blobs that wrap around the edges, so the texture tiles without seams
+    for (let k = 0; k < 140; k++) {
+      const cx = rnd() * N, cy = rnd() * N, r = 10 + rnd() * 45, v = (rnd() - 0.5) * 2;
+      for (let y = -r; y < r; y++) for (let x = -r; x < r; x++) { const q = 1 - (x * x + y * y) / (r * r); if (q > 0) { const px = ((Math.floor(cx + x) % N) + N) % N, py = ((Math.floor(cy + y) % N) + N) % N; blob[py * N + px] += v * q * q; } }
+    }
+    for (let i = 0; i < N * N; i++) {
+      const fine = rnd(), b = blob[i];
+      let v;
+      if (kind === 'asphalt') { v = 62 + b * 9 + (fine - 0.5) * 7; if (fine > 0.996) v += 7; }   // tar with light chips of stone
+      else v = 234 + b * 14 + (fine - 0.5) * 10;                                                                                // a grain over the land's own colours
+      v = Math.max(0, Math.min(255, v));
+      const tint = kind === 'asphalt' ? [0.98, 0.99, 1.04] : [1, 1, 0.97];
+      d[i * 4] = v * tint[0]; d[i * 4 + 1] = v * tint[1]; d[i * 4 + 2] = Math.min(255, v * tint[2]); d[i * 4 + 3] = 255;
+    }
+    g.putImageData(img, 0, 0); t.update(); t.anisotropicFilteringLevel = 8;
+    return t;
+  };
   T.noise2 = (seed) => {
     const rnd = T.random(seed), perm = new Uint8Array(512), grad = [];
     for (let i = 0; i < 256; i++) perm[i] = i;
@@ -114,7 +135,7 @@ window.T = window.T || {};
     milk:    { ta: 'பால்', en: 'Paal', size: '500 ml', w: 0.12, h: 0.18, d: 0.06, bg: ['#ffffff', '#d6e6ff'], band: '#1f5aa8', emblem: '#7ab3ff', ink: '#0f3a7a' },
     curd:    { ta: 'தயிர்', en: 'Thayir', size: '400 g', w: 0.1, h: 0.09, d: 0.1, bottle: true, bg: ['#ffffff', '#e8f2e0'], band: '#1d7a3a', emblem: '#ffffff', ink: '#1d4f2a' },
     butter:  { ta: 'வெண்ணெய்', en: 'Vennai', size: '100 g', w: 0.11, h: 0.05, d: 0.06, bg: ['#ffe27a', '#f2c230'], band: '#1f5aa8', emblem: '#ffffff', ink: '#173a7a' },
-    colddrink: { ta: 'கூல் டிரிங்க்', en: 'Orange Soda', size: '600 ml', w: 0.07, h: 0.26, d: 0.07, bottle: true, bg: ['#ff9a3a', '#e0601e'], band: '#ffffff', emblem: '#ffe27a', ink: '#ffffff', brand: 'KUMARI' },
+    colddrink: { ta: 'கூல் டிரிங்க்', en: 'Orange Soda', size: '600 ml', w: 0.07, h: 0.26, d: 0.07, bottle: true, bg: ['#ff9a3a', '#e0601e'], band: '#ffffff', emblem: '#ffe27a', ink: '#ffffff', brand: 'NILA' },
   };
   // what goes on each shelf level, bottom to top
   T.SHELF_ROWS = [['rice', 'sugar', 'dal'], ['dal', 'rava', 'salt', 'appalam', 'jaggery'], ['tea', 'coffee', 'sambar', 'chilli', 'soap', 'biscuit'], ['oil', 'sunoil', 'biscuit']];

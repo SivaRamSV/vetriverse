@@ -10,6 +10,7 @@ behind the counter, and sends a scooter down the street for every order that goe
 """
 from __future__ import annotations
 
+import hashlib
 import logging
 import random
 import re
@@ -26,7 +27,7 @@ log = logging.getLogger("town")
 COUNTER = re.compile(r"\[counter ([A-Za-z0-9=.,]+)\]")
 FIRST_WHATSAPP_AFTER = 15.0
 WHATSAPP_EVERY = 70.0
-PACK_STEP = 6.0           # seconds Raja takes per item (slow enough to watch on his tablet)
+PACK_STEP = 10.0          # seconds Raja takes per item (slow enough to watch on his tablet)
 SEND_OUT_AFTER = 20.0     # packed bags wait on the rack at least this long, so visitors see the queue
 COUNTER_READY_AFTER = 3.0 # a walk-in's bag goes to the counter quickly
 DELIVERED_AFTER = 75.0    # one delivery trip, there and back
@@ -34,10 +35,10 @@ LORRY_EVERY = 300.0       # the wholesaler's lorry comes about every five minute
 UNLOAD_STEP = 7.0         # seconds for Selvam to carry one item into the godown
 LORRY_WAITS = 6.0         # the lorry stays a little after the last carton, then leaves
 LOW = 0.6                 # an item is restocked when it is below 60% of a full shelf
-# how Selvam says the items out loud (the way it's said in a Kanyakumari shop, not the English stock names)
-TAMIL = {"R1": "ponni arisi", "R2": "idli arisi", "M1": "Aavin paal", "S1": "sakkarai", "O1": "sunflower ennai",
+# how Selvam says the items out loud (the way it's said in a village shop, not the English stock names)
+TAMIL = {"R1": "ponni arisi", "R2": "idli arisi", "M1": "Nila paal", "S1": "sakkarai", "O1": "sunflower ennai",
          "O2": "kadalai ennai", "V1": "ravai", "C1": "thengai", "D1": "thuvaram paruppu", "T1": "tea thool",
-         "P1": "Lifebuoy sopu", "P2": "Dettol sopu", "P3": "Colgate paste"}
+         "P1": "Thulir sopu", "P2": "Neem sopu", "P3": "Muthu paste"}
 def ta_name(pid, english):
     t = TAMIL.get(pid)
     return f"{t[0].upper() + t[1:]} · {english}" if t else english
@@ -61,17 +62,39 @@ class CounterAwareModel:
         self.base = base
         self.name = base.name
         self.live = getattr(base, "live", False)
+        self._history = ""
+
+    def set_history(self, history: str):
+        self._history = history or ""
 
     def generate(self, system, contents, tools=None):
         first = contents[0]["parts"][0]["text"]
         m = COUNTER.search(first)
         if not m:
+            if self._history and contents and contents[0].get("role") == "user":
+                lead = f"Earlier messages in this WhatsApp chat (oldest first):\n{self._history}\n\nLatest message:\n"
+                contents = [{"role": "user", "parts": [{"text": lead + first}]}, *contents[1:]]
             return self.base.generate(system, contents, tools)
         if sum(c["role"] == "model" for c in contents) == 0:
             items = [{"item_id": k, "qty": float(v)} for k, v in (p.split("=") for p in m.group(1).split(","))]
             return Reply([{"text": "Annachi took this order at the counter. Billing it and sending it to packing."},
                           {"functionCall": {"name": "create_order", "args": {"items": items, "when": "urgent"}}}])
         return Reply([{"text": "Counter order billed and sent to packing."}])
+
+
+def shop_id(kind, visitor_id):
+    """A visitor's customer id in the shop: a one-way code, so a Google account number never shows on any screen."""
+    return kind + hashlib.sha256(f"town:{visitor_id}".encode()).hexdigest()[:12]
+
+
+def shop_name(cid):
+    """Everyone in town can see the shop's screens, so visitors appear there as a number, never by name."""
+    return f"Visitor {int(cid[2:8], 16) % 900 + 100}"
+
+
+def private(cid):
+    """A visitor's own WhatsApp: what it says is only for them."""
+    return cid.startswith("P-")
 
 
 class ShopLife:
@@ -120,9 +143,10 @@ class ShopLife:
             today = time.strftime("%Y-%m-%d")
             sold = c.one("SELECT count(*) AS n, coalesce(sum(total_paise), 0) AS p FROM orders "
                          "WHERE status != 'cancelled' AND at >= ?", today)
-            asks = c.all("SELECT c.name, j.summary FROM jobs j JOIN customers c ON c.id = j.customer_id "
+            asks = c.all("SELECT c.id AS cid, c.name, j.summary FROM jobs j JOIN customers c ON c.id = j.customer_id "
                          "WHERE j.status = 'needs_owner' ORDER BY j.id DESC LIMIT 3")
-            notes = c.all("SELECT note FROM alerts WHERE done = 0 ORDER BY id DESC LIMIT 3")
+            notes = c.all("SELECT a.note FROM alerts a LEFT JOIN jobs j ON j.id = a.job_id WHERE a.done = 0 "
+                          "AND (j.customer_id IS NULL OR j.customer_id NOT LIKE 'P-%') ORDER BY a.id DESC LIMIT 3")
             waiting = c.all("SELECT o.id, c.name, (SELECT count(*) FROM order_lines l WHERE l.order_id = o.id) AS n "
                             "FROM orders o JOIN customers c ON c.id = o.customer_id "
                             "WHERE o.status = 'packing' AND o.being_packed = 0 ORDER BY o.id LIMIT 6")
@@ -140,7 +164,7 @@ class ShopLife:
         p = self._pack
         return {
             "annachi": {"orders_today": sold["n"], "sales_today": f"₹{sold['p'] / 100:g}", "now": self.now,
-                        "needs_you": [f"{a['name']}: {a['summary'] or 'needs your okay'}" for a in asks]
+                        "needs_you": [f"{a['name']}: {(not private(a['cid']) and a['summary']) or 'needs your okay'}" for a in asks]
                         + [n["note"] for n in notes],
                         "orders": self.orders(8)},
             "raja": {"packing": {"order": order_no(p["order"]), "name": p["name"],
@@ -161,24 +185,26 @@ class ShopLife:
 
     # ---------- the visitor's own phone: WhatsApp the shop like a real customer ----------
     def _phone_customer(self, visitor_id, name):
-        cid = "P-" + re.sub(r"[^A-Za-z0-9]", "", visitor_id)[:12]
+        cid = shop_id("P-", visitor_id)
         with self.shop.db.write() as c:
             if not c.one("SELECT id FROM customers WHERE id = ?", cid):
-                c.insert("customers", id=cid, name=name, area="Our Town visitor", address="Bazaar Road, near the town gate",
+                c.insert("customers", id=cid, name=shop_name(cid), area="Our Town visitor", address="Bazaar Road, near the town gate",
                          landmark="Town gate", phone="-", color="#3A7BD5", usual="[]", last_week="[]")
         return cid
 
     def phone_send(self, visitor_id, name, text) -> dict:
         cid = self._phone_customer(visitor_id, name)
         self.shop.receive(cid, text)
-        self.event("whatsapp", f"WhatsApp from {name}: {text}")
+        self.event("whatsapp", f"WhatsApp from {shop_name(cid)}")   # the message itself is between them and the shop
         return self.phone_thread(visitor_id)
 
     def phone_thread(self, visitor_id) -> dict:
-        cid = "P-" + re.sub(r"[^A-Za-z0-9]", "", visitor_id)[:12]
+        cid = shop_id("P-", visitor_id)
         with self.shop.db.read() as c:
             rows = c.all("SELECT id, sender, text FROM messages WHERE customer_id = ? ORDER BY id DESC LIMIT 30", cid)
-        return {"messages": [{"id": m["id"], "from": "you" if m["sender"] == "customer" else "shop", "text": m["text"]}
+            busy = "typing" if c.one("SELECT id FROM jobs WHERE customer_id = ? AND status IN ('queued', 'working') LIMIT 1", cid) else \
+                "packing" if c.one("SELECT id FROM orders WHERE customer_id = ? AND status = 'packing' LIMIT 1", cid) else ""
+        return {"busy": busy, "me": shop_name(cid), "messages": [{"id": m["id"], "from": "you" if m["sender"] == "customer" else "shop", "text": m["text"]}
                              for m in reversed(rows)]}
 
     STATUS = {"scheduled": "Tomorrow morning", "packing": "Waiting to pack", "confirm": "Asking the customer",
@@ -211,7 +237,8 @@ class ShopLife:
     # ---------- orders from the counter ----------
     def counter_order(self, visitor_id, name, bill: dict) -> dict:
         """Annachi hands a visitor's bill to Vetri. bill is item_id -> qty."""
-        cid = "V-" + re.sub(r"[^A-Za-z0-9]", "", visitor_id)[:12]
+        cid = shop_id("V-", visitor_id)
+        name = shop_name(cid)
         with self.shop.db.write() as c:
             if not c.one("SELECT id FROM customers WHERE id = ?", cid):
                 c.insert("customers", id=cid, name=name, area="At the counter", address="Walk-in",
@@ -232,6 +259,24 @@ class ShopLife:
     def stop(self):
         self._stop.set()
 
+    def _recent_chat(self, job_id, customer_id, limit=8):
+        """Recent WhatsApp turns for a single visitor so Vetri remembers follow-ups without altering the vetri package."""
+        if not private(customer_id):
+            return ""
+        with self.shop.db.read() as c:
+            rows = c.all(
+                "SELECT m.sender, m.text FROM messages m "
+                "WHERE m.customer_id = ? AND m.id < (SELECT message_id FROM jobs WHERE id = ?) "
+                "ORDER BY m.id DESC LIMIT ?",
+                customer_id, job_id, limit)
+        lines = []
+        for r in reversed(rows):
+            if COUNTER.search(r["text"]):
+                continue
+            who = "Customer" if r["sender"] == "customer" else "Vetri"
+            lines.append(f"{who}: {r['text']}")
+        return "\n".join(lines)
+
     def _vetri_loop(self):
         while not self._stop.is_set():
             try:
@@ -245,19 +290,26 @@ class ShopLife:
                 with self._lock:
                     self.now = what
                 self.event("vetri", "Vetri is " + what[0].lower() + what[1:])
-                self.agent.handle(job)
+                self.model.set_history("" if counter else self._recent_chat(job["id"], job["customer_id"]))
+                try:
+                    self.agent.handle(job)
+                finally:
+                    self.model.set_history("")
                 with self._lock:
                     self.now = "Waiting for orders"
-                self._report_job(job["id"], who)
+                self._report_job(job["id"], who, private(job["customer_id"]))
             except Exception:
                 log.exception("Vetri's loop hit a problem")
                 time.sleep(2)
 
-    def _report_job(self, job_id, who):
+    def _report_job(self, job_id, who, hidden=False):
         with self.shop.db.read() as c:
             j = c.one("SELECT status, understood FROM jobs WHERE id = ?", job_id)
             steps = c.all("SELECT text FROM steps WHERE job_id = ? ORDER BY id", job_id)
-        if j and j["understood"]:
+        if hidden:
+            self.event("vetri", f"Vetri has read {who}'s message")
+            steps = []
+        elif j and j["understood"]:
             self.event("vetri", f"Vetri understood: {j['understood']}")
         for s in steps:
             self.event("vetri", "Vetri: " + s["text"])
@@ -378,7 +430,7 @@ class ShopLife:
         for r in rows:
             self._last_shop_message = r["id"]
             if not r["cid"].startswith("V-") and not r["text"].startswith(("Unga order kelambiduchu", "Delivered")):
-                self.event("reply", f"Vetri to {r['name']} on WhatsApp: {r['text']}")
+                self.event("reply", f"Vetri answered {r['name']} on WhatsApp" + ("" if private(r["cid"]) else ": " + r["text"]))
 
     def _packing(self):
         self.shop.start_due_orders()

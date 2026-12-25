@@ -1,0 +1,13 @@
+# Copy to settings.local (it stays on your Mac: git ignores it). Nothing here is a password.
+PROJECT=your-town-project            # its own Google Cloud project, so its bill and permissions are separate from Hermes
+BILLING_FROM=your-existing-project   # use the same billing account as this project
+REGION=asia-south1                   # Mumbai: close to the audience
+SERVICE=vetri-town-brain
+SITE=https://sivaramsv.com           # the only page allowed to talk to the brain
+SITE_REPO=$HOME/your-website-repo   # your website's git folder; the town goes in projects/vetriverse
+DAILY_LIMIT=600                      # Gemini messages per day for the whole town (private test)
+MAX_VISITORS=30
+GOOGLE_CLIENT_ID=                    # from Google Cloud > Google Auth Platform > Clients (it's public, not a secret)
+ALLOWED_EMAILS=                      # empty: anyone with a Google account may talk (each has a daily limit); or a,b,c to keep it to a list
+MAX_PER_PERSON=25                    # messages per Google account per day
+BRAIN_URL=                           # filled in by deploy-brain.sh

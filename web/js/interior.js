@@ -16,6 +16,10 @@
       const W = 16, D = 20, H = 4.2;
       this.W = W; this.D = D;
       const b = new T.Batch(), d = T.drawer(b, f, addCollider);
+      const block = (w, dd, x, z) => addCollider(w, 2.4, dd, M(x, 1.2, z).multiply(f));   // goods and tables: too tall to jump onto
+      const FLOOR = 0.055;   // the top of the tiles: feet stand here, not on the ground under them
+      const ground = (w, dd, x, z) => addCollider(w, 0.4, dd, M(x, FLOOR - 0.2, z).multiply(f));
+      ground(W, D, 0, D / 2); ground(11.2, 6.4, -W / 2 + 5.6, D + 3.1); ground(8.2, 6.2, 7.3, D + 3.17);   // the shop, the godown, the yard
       // floor tiles, walls, ceiling with light panels
       for (let x = 0; x < W; x += 1) for (let z = 0; z < D; z += 1)
         d.box(0.98, 0.05, 0.98, -W / 2 + x + 0.5, 0.025, z + 0.5, (x + z) % 2 ? C('#e9e4d8') : C('#d7cfbd'));
@@ -30,14 +34,14 @@
       d.box(1.8, 0.35, 0.12, -3.0, 2.25, D - 0.2, C('#9aa3a8'));                         // rolled-up shutter
       // the godown: concrete floor, block walls, steel racks of cartons and sacks, a wide shutter to the yard
       {
-        const GX0 = -W / 2, GX1 = 3.2, GZ0 = D + 0.15, GZ1 = D + 6.2, GH = 3.6, block = C('#d8d2c4'), conc = C('#a7a299');
+        const GX0 = -W / 2, GX1 = 3.2, GZ0 = D + 0.15, GZ1 = D + 6.2, GH = 3.6, brick = C('#d8d2c4'), conc = C('#a7a299');
         this.godown = { x0: GX0, x1: GX1, z0: GZ0, z1: GZ1, h: GH };
         d.box(GX1 - GX0, 0.06, GZ1 - GZ0, (GX0 + GX1) / 2, 0.03, (GZ0 + GZ1) / 2, conc);
-        d.solid(0.3, GH, GZ1 - GZ0, GX0 + 0.15, GH / 2, (GZ0 + GZ1) / 2, block);            // left wall
-        d.solid(GX1 - GX0, GH, 0.3, (GX0 + GX1) / 2, GH / 2, GZ1, block);                   // back wall
-        d.solid(0.3, GH, 2.3, GX1, GH / 2, GZ0 + 1.15, block);                               // right wall, with the shutter
-        d.solid(0.3, GH, GZ1 - GZ0 - 4.9, GX1, GH / 2, (GZ0 + 4.9 + GZ1) / 2, block);
-        d.box(0.3, GH - 2.8, 2.6, GX1, (GH + 2.8) / 2, GZ0 + 3.6, block);
+        d.solid(0.3, GH, GZ1 - GZ0, GX0 + 0.15, GH / 2, (GZ0 + GZ1) / 2, brick);            // left wall
+        d.solid(GX1 - GX0, GH, 0.3, (GX0 + GX1) / 2, GH / 2, GZ1, brick);                   // back wall
+        d.solid(0.3, GH, 2.3, GX1, GH / 2, GZ0 + 1.15, brick);                               // right wall, with the shutter
+        d.solid(0.3, GH, GZ1 - GZ0 - 4.9, GX1, GH / 2, (GZ0 + 4.9 + GZ1) / 2, brick);
+        d.box(0.3, GH - 2.8, 2.6, GX1, (GH + 2.8) / 2, GZ0 + 3.6, brick);
         d.box(0.36, 0.4, 2.6, GX1 - 0.05, 2.6, GZ0 + 3.6, C('#7f8a8f'));                     // shutter rolled up
         d.box(GX1 - GX0 + 0.3, 0.3, GZ1 - GZ0 + 0.3, (GX0 + GX1) / 2, GH + 0.15, (GZ0 + GZ1) / 2, C('#cfc8b8'));   // roof
         // racks along the back wall and the left wall
@@ -60,7 +64,7 @@
           if (k < 4) d.box(1.1, 0.12, 0.7, GX0 + 0.95, 0.06, z, C('#8a6a40'));
           d.box(0.95, 0.34, 0.6, GX0 + 0.95, y + 0.1, z, C(['#e9e0c8', '#d9c9a0', '#e6dcc0'][k % 3]));
         }
-        addCollider(1.2, 1.0, 3.2, M(GX0 + 0.95, 0.5, GZ0 + 1.9).multiply(f));
+        block(1.2, 3.2, GX0 + 0.95, GZ0 + 1.9);
         addCollider(GX1 - 0.7 - GX0, 2.6, 0.8, M((GX0 + 0.5 - 0.2) / 2, 1.3, GZ1 - 0.55).multiply(f));
         d.box(0.6, 0.02, 0.6, -1.2, 0.07, GZ0 + 2.6, C('#6e5a3a'));                         // the spot where new cartons are put down
         // the yard outside the shutter, where the lorry backs in
@@ -103,6 +107,7 @@
         d.box(0.6, 0.5, 0.5, x, 0.5, 0.7, C('#e6dccb'));
         stock.push({ kind: ['rice', 'oil', 'tea', 'dal', 'biscuit', 'sunoil', 'sambar', 'appalam', 'coffee'][(k + (sx > 0 ? 4 : 0)) % 9], x, y: 0.75, z: 0.7, side: 0 });
       }
+      for (const sx of [-1, 1]) block(6.3, 0.7, sx * (W / 4 + 0.6), 0.65);   // you can't walk on the window goods
       // the fridge with milk packets, and open sacks of rice and dal along the left wall
       { // the glass-door fridge in the left corner: milk, curd, butter and cold drinks, lit from inside
         const fx = -W / 2 + 0.6, steel = C('#c9d0d6'), white = C('#eef3f6');
@@ -131,7 +136,7 @@
       // fresh vegetables up front: a tiered wooden stand with crates, coconuts and a banana bunch
       {
         const wood = C('#a0703f'), dark = C('#6e4a28');
-        addCollider(3.6, 1.0, 1.3, M(-3.0, 0.5, 3.75).multiply(f));
+        block(3.7, 1.55, -3.0, 3.8);
         for (const [y, z, h] of [[0.35, 3.35, 0.7], [0.6, 3.85, 1.2], [0.85, 4.3, 1.7]]) d.box(3.6, 0.06, 0.5, -3.0, y, z, wood);
         for (const x of [-4.75, -1.25]) d.box(0.08, 1.0, 1.3, x, 0.5, 3.8, dark);
         const veg = [['#d9331f', 0.05], ['#b5651d', 0.045], ['#c9a35a', 0.055], ['#3a8a2a', 0.022], ['#5a2a6a', 0.05], ['#f28c0d', 0.03], ['#7ab33a', 0.06], ['#e6d24a', 0.05]];
@@ -167,29 +172,31 @@
           d.ball(0.2, x, 0.6, z, C(fills[k]), 1, 0.35, 1, 8);
           d.box(0.08, 0.02, 0.18, x + 0.08, 0.69, z, C('#d0d4d8'), 0.4);
         }
-        addCollider(3.5, 0.7, 0.62, M(-3.0, 0.35, 2.62).multiply(f));
+        block(4.1, 0.95, -2.75, 2.75);   // and the coconuts beside them
       }
       for (let k = 0; k < 6; k++) {
         const z = 10 + k * 1.3;
         d.cyl(0.42, 0.46, 0.85, -W / 2 + 0.9, 0.43, z, C('#e6dbb8'), 0, 0, 12);
         d.cyl(0.4, 0.4, 0.05, -W / 2 + 0.9, 0.87, z, C(['#f2f2ea', '#e6c87a', '#d9a640', '#f2f2ea', '#c99a5a', '#f2e6c7'][k]), 0, 0, 12);
       }
+      block(1.0, 7.5, -W / 2 + 0.85, 13.25);
       // the billing counter, with Vetri's screen facing the customer
       const wood = C('#80522e');
       d.solid(3.6, 1.05, 0.9, 4.6, 0.525, 3.2, wood); d.solid(0.9, 1.05, 2.4, 6.4, 0.525, 4.0, wood);
+      block(3.7, 1.0, 4.6, 3.2); block(0.9, 2.4, 6.4, 4.0);
       d.box(3.7, 0.05, 1.0, 4.6, 1.08, 3.2, C('#d9e0db'));
       d.box(0.5, 0.12, 0.4, 3.4, 1.17, 3.2, C('#d9331f'));
       d.box(0.12, 0.2, 0.12, 5.3, 1.2, 3.2, C('#2a2a2a')); d.box(0.36, 0.03, 0.26, 5.3, 1.115, 3.2, C('#2a2a2a'));   // the tablet's stand
       for (let k = 0; k < 5; k++) d.cyl(0.12, 0.12, 0.3, 3.6 + k * 0.32, 1.26, 3.45, C('#f2a640'), 0, 0, 8);
       // the packing table at the back
-      d.solid(3.2, 0.9, 1.0, 5.5, 0.45, 18.2, C('#9a7a54'));
+      d.solid(3.2, 0.9, 1.0, 5.5, 0.45, 18.2, C('#9a7a54')); block(3.2, 1.0, 5.5, 18.2);
       for (let k = 0; k < 4; k++) d.box(0.4, 0.45, 0.3, 4.4 + k * 0.7, 1.12, 18.2, C(['#f2d27a', '#c9e6c0', '#f2c9a0', '#d0dff2'][k]));
       d.box(2.6, 1.6, 0.05, 5.5, 2.1, D - 0.2, C('#e6e0d0'));
       { // the bag rack: two shelves on a steel frame, and its board
         const steel = C('#8d949a'), board = C('#b98a52'), rx = W / 2 - 0.55;
         for (const z of [13.45, 16.25]) for (const x of [rx - 0.25, rx + 0.25]) d.box(0.05, 1.7, 0.05, x, 0.85, z, steel);
         for (const y of [0.42, 1.0, 1.6]) d.box(0.56, 0.04, 2.85, rx, y, 14.85, board);
-        addCollider(0.6, 1.7, 2.9, M(rx, 0.85, 14.85).multiply(f));
+        block(0.6, 2.9, rx, 14.85);
       }
       this.stockShelves(scene, f, stock);
       const mesh = b.build('shopInside', scene, townMat);
@@ -287,14 +294,14 @@
 
       // people inside
       const place = (look, name, x, z, fx, fz) => {
-        const p = people.make(look, name); p.holder.position = L(x, 0, z);
+        const p = people.make(look, name); p.holder.position = L(x, 0.055, z);
         const dir = L(fx, 0, fz).subtract(p.holder.position); p.holder.rotation.y = Math.atan2(dir.x, dir.z); return p;
       };
       this.annachi = place('annachi', 'Annachi', 4.6, 4.3, 4.6, 0);
       this.raja = place('shopboy', 'Raja', 5.0, 17.3, 5.0, 19);
       this.customers = [place('saree', 'Lakshmi akka', -2.85, 9, -1.8, 9), place('veshti', '', -6.4, 11.3, -8, 11.3), place('random', '', 0.5, 12, 1.5, 12)];
-      this.boy = place('lungi', 'Mani', 6.6, 12.9, 8, 12.9);
-      this.selvam = place('veshti', 'Selvam', -1.6, D + 3.0, -1.6, D + 6);
+      this.boy = place('mani', 'Mani', 6.6, 12.9, 8, 12.9);
+      this.selvam = place('selvam', 'Selvam', -1.6, D + 3.0, -1.6, D + 6);
       this.driver = place('shirt', 'Lorry driver', 6.0, D + 5.4, 6.0, D + 3);
       this.driver.holder.setEnabled(false);
       this.lorry = this.makeLorry(); this.lorry.setEnabled(false);
@@ -321,7 +328,7 @@
       this.drawScreen();
     }
 
-    // Real-looking goods: one painted label sheet (Tamil and English names, a made-up local brand "Kumari"),
+    // Real-looking goods: one painted label sheet (Tamil and English names, a made-up local brand "Nila"),
     // and each product drawn as boxes or bottles wearing its label, many copies at once (thin instances).
     stockShelves(scene, f, stock) {
       const cells = Object.keys(T.PRODUCTS), N = 4;
@@ -333,7 +340,7 @@
         g.fillStyle = grd; g.fillRect(x0, y0, S, S);
         g.fillStyle = P.band; g.fillRect(x0, y0 + 18, S, 46);
         g.fillStyle = '#ffffff'; g.font = '700 28px Poppins, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-        g.fillText(P.brand || 'KUMARI', x0 + S / 2, y0 + 42);
+        g.fillText(P.brand || 'NILA', x0 + S / 2, y0 + 42);
         g.fillStyle = P.emblem; g.beginPath(); g.arc(x0 + S / 2, y0 + 108, 30, 0, 7); g.fill();
         g.strokeStyle = 'rgba(255,255,255,.8)'; g.lineWidth = 4; g.stroke();
         g.fillStyle = P.ink; g.font = '700 34px "Noto Sans Tamil", "Tamil Sangam MN", sans-serif'; g.fillText(P.ta, x0 + S / 2, y0 + 165, S - 16);
@@ -465,6 +472,12 @@
       return (q.z > 0.4 && q.z < this.D && Math.abs(q.x) < this.W / 2) || (q.z >= this.D - 0.2 && q.z < g.z1 && q.x > g.x0 && q.x < g.x1);
     }
 
+    stageLorry() {   // the guided tour: a lorry comes now, in your own view of the town (the real shop's stock isn't touched)
+      if (this.staged || (this.live && this.views && this.views.lorry && this.views.lorry.here)) return;
+      this.staged = true; this.demoLorry.until = this.t + 24; this.demoLorry.next = this.t + 180;
+      const sj = this.selvamJob;
+      if (sj.state === 'idle' && this.selvam.holder.isEnabled()) { this.selvam.holder.position = this.L(1.6, 0.055, this.D + 1.6); this.goals.selvam = null; }   // he is already at the godown when it backs in
+    }
     drawScreen() { this.drawTablets(); }
     // The three tablets, as small summaries you can read from close by. Click one (or press T) for its full view.
     drawTablets() {
@@ -487,7 +500,7 @@
         g.fillStyle = '#ffc93c'; g.beginPath(); g.roundRect(bx, by, bw, bh, r); g.fill();
         g.strokeStyle = '#2b2118'; g.lineWidth = 5; g.stroke();
         g.fillStyle = '#2b2118'; g.font = '700 44px Poppins, sans-serif'; g.fillText('Click to open  →', TW / 2, by + bh / 2);
-        g.fillStyle = '#6f6359'; g.font = '500 22px Poppins, sans-serif'; g.fillText(live ? 'live · or press T when you are close' : 'start the town brain to see it live', TW / 2, TH - 40);
+        g.fillStyle = '#6f6359'; g.font = '500 22px Poppins, sans-serif'; g.fillText(live ? (T.isTouch ? 'live · tap to open' : 'live · or press T when you are close') : 'start the town brain to see it live', TW / 2, TH - 40);
         t.update();
       };
       if (!live) {
@@ -530,7 +543,7 @@
       p.holder.rotation.y += diff * Math.min(1, dt * 3);
     }
     local(p) { const q = BABYLON.Vector3.TransformCoordinates(p, this.inv); return [q.x, q.z]; }
-    // The wholesaler's lorry: an open-backed Tamil Nadu goods lorry, rear toward the godown. Built facing +x in the shop's frame.
+    // The wholesaler's lorry: an open-backed goods lorry, rear toward the godown. Built facing +x in the shop's frame.
     makeLorry() {
       const sc = this.scene, b = new T.Batch(), d = T.drawer(b, BABYLON.Matrix.Identity());
       const blue = C('#2a5ab3'), yellow = C('#f2b81f'), dark = C('#1c1c1c'), steel = C('#8d949a');
@@ -723,7 +736,7 @@
       else if (this.walk(this.raja, this.rajaSpots[j.i], dt, 1.3)) { j.i = j.i === 0 ? 1 + Math.floor(this.rnd() * 4) : 0; j.wait = j.i === 0 ? 2 : 4; }
       // bags waiting on the rack: the real queue when the brain runs
       const dl = this.live && this.views ? this.views.delivery : null;
-      const onRack = dl ? dl.rack.filter(o => !o.counter).length : this.demoRack;
+      const onRack = Math.max(dl ? dl.rack.filter(o => !o.counter).length : this.demoRack, this.tourBags || 0);   // the guided tour always has a few bags to show
       this.rackBags.forEach((bag, i) => bag.setEnabled(i < onRack));
       // Mani, the delivery boy: waits by the rack; when orders go out he takes the bags out of the door,
       // and comes back when the deliveries are done
@@ -750,7 +763,9 @@
       }
 
       // the wholesale lorry backs up to the godown shutter; Selvam carries cartons in and tells Vetri on his tablet
-      const lv = this.live && this.views ? this.views.lorry : null, ls = this.lorryState, dlo = this.demoLorry;
+      const ls = this.lorryState, dlo = this.demoLorry;
+      if (this.staged && this.t > dlo.until && ls.state === 'gone') this.staged = false;
+      const lv = this.live && this.views && !this.staged ? this.views.lorry : null;
       if (!lv) { if (this.t > dlo.next) { dlo.until = this.t + 40; dlo.next = this.t + 180; this.speak('driver', 'Annachi kadai load vandhachu! Bill idho anna.'); setTimeout(() => this.speak('selvam', 'Bill photo eduthutten. Vetri, paathukko.'), 1800); } }
       const lorryHere = lv ? lv.here : this.t < dlo.until;
       const g = this.godown, rearX = g.x1 + 0.4, lz = (g.z0 + g.z1) / 2 + 0.3;
@@ -797,7 +812,7 @@
       if (sj.state === 'home') sj.state = 'idle';
       if (sj.state === 'idle') { if (!(this.live && this.views && this.views.minds && this.follow('selvam', this.selvam, dt))) { T.animate(this.selvam, 0); this.face(this.selvam, [-1.6, g.z1], dt); } sj.t += dt;
         if (this.pile.length && ls.state === 'gone' && sj.t > 25) { this.pile.forEach(c => c.dispose()); this.pile = []; } } else sj.t = 0;
-      if (this.driver.holder.isEnabled()) { T.animate(this.driver, 0); this.face(this.driver, [rearX - 1, lz], dt); this.driver.holder.position = this.L(rearX + 2.6, 0, lz + 1.6); }
+      if (this.driver.holder.isEnabled()) { T.animate(this.driver, 0); this.face(this.driver, [rearX - 1, lz], dt); this.driver.holder.position = this.L(rearX + 2.6, 0.05, lz + 1.6); }
 
       const near = you && BABYLON.Vector3.Distance(you, this.counter) < 4;
       if (near) { const d = you.subtract(this.annachi.holder.position); let diff = Math.atan2(d.x, d.z) - this.annachi.holder.rotation.y; diff = Math.atan2(Math.sin(diff), Math.cos(diff)); this.annachi.holder.rotation.y += diff * Math.min(1, dt * 3); }

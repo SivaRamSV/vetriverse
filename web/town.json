@@ -1,6 +1,6 @@
 {
-  "name": "Our Town",
-  "about": "A small, busy Kanyakumari-district bazaar. One main street packed with shops, a lane to the market, a road up to the temple below the hills, the sea at the east end. Positions are in metres. 'side' is left or right of the road's direction.",
+  "name": "Vetri World",
+  "about": "A small coastal village: the bazaar with Annachi Kadai in the middle, sea on three sides with a beach on the east, and the mainland's hills to the north; the mountain has three levels, and a ghat road climbs through a pass to the rest of the world. Positions are in metres.",
   "seed": 1987,
   "sea": {
     "starts_at_x": 190
@@ -95,6 +95,182 @@
           -56
         ]
       ]
+    },
+    {
+      "id": "east_street",
+      "name": "Pillaiyar Street",
+      "width": 5.5,
+      "points": [
+        [
+          100,
+          15
+        ],
+        [
+          116,
+          42
+        ],
+        [
+          128,
+          72
+        ],
+        [
+          146,
+          104
+        ]
+      ]
+    },
+    {
+      "id": "kovil_street",
+      "name": "Kovil Street",
+      "width": 5.5,
+      "points": [
+        [
+          182,
+          10
+        ],
+        [
+          208,
+          30
+        ],
+        [
+          228,
+          58
+        ],
+        [
+          240,
+          90
+        ]
+      ]
+    },
+    {
+      "id": "beach_lane",
+      "name": "Beach Lane",
+      "width": 5,
+      "points": [
+        [
+          140,
+          14
+        ],
+        [
+          168,
+          -10
+        ],
+        [
+          196,
+          -30
+        ],
+        [
+          222,
+          -44
+        ]
+      ]
+    },
+    {
+      "id": "west_street",
+      "name": "Mariamman Street",
+      "width": 5.5,
+      "points": [
+        [
+          -95,
+          1
+        ],
+        [
+          -100,
+          34
+        ],
+        [
+          -108,
+          68
+        ],
+        [
+          -118,
+          102
+        ]
+      ]
+    },
+    {
+      "id": "north_lane",
+      "name": "Thoppu Lane",
+      "width": 5,
+      "points": [
+        [
+          -20,
+          -2
+        ],
+        [
+          -26,
+          -28
+        ],
+        [
+          -36,
+          -54
+        ]
+      ]
+    },
+    {
+      "id": "south_lane",
+      "name": "Kulam Street",
+      "width": 5,
+      "points": [
+        [
+          46,
+          7
+        ],
+        [
+          44,
+          38
+        ],
+        [
+          40,
+          70
+        ],
+        [
+          46,
+          104
+        ]
+      ]
+    },
+    {
+      "id": "east_road",
+      "name": "Aatrupaalam Road",
+      "width": 6,
+      "points": [
+        [
+          182,
+          10
+        ],
+        [
+          260,
+          0
+        ],
+        [
+          340,
+          -5
+        ],
+        [
+          366,
+          -7
+        ]
+      ]
+    },
+    {
+      "id": "east_road_b",
+      "name": "Aatrupaalam Road",
+      "width": 6,
+      "points": [
+        [
+          416,
+          -10
+        ],
+        [
+          440,
+          -11
+        ],
+        [
+          500,
+          -15
+        ]
+      ]
     }
   ],
   "gate": {
@@ -107,8 +283,8 @@
   "spawn": {
     "road": "main",
     "near": [
-      -131,
-      5
+      -22,
+      -2
     ]
   },
   "places": [
@@ -229,45 +405,8 @@
       "at": "end"
     }
   ],
-  "fields": [
-    [
-      -120,
-      -70,
-      90,
-      50
-    ],
-    [
-      110,
-      -60,
-      60,
-      50
-    ],
-    [
-      -20,
-      85,
-      110,
-      45
-    ]
-  ],
+  "fields": [],
   "palm_groves": [
-    [
-      125,
-      -30,
-      25,
-      22
-    ],
-    [
-      -120,
-      50,
-      28,
-      20
-    ],
-    [
-      120,
-      60,
-      28,
-      20
-    ],
     [
       10,
       -70,
@@ -287,7 +426,396 @@
     {
       "road": "temple_road",
       "count": 5
+    },
+    {
+      "road": "east_street",
+      "count": 4
+    },
+    {
+      "road": "kovil_street",
+      "count": 4
+    },
+    {
+      "road": "beach_lane",
+      "count": 4
+    },
+    {
+      "road": "west_street",
+      "count": 4
+    },
+    {
+      "road": "north_lane",
+      "count": 4
+    },
+    {
+      "road": "south_lane",
+      "count": 4
+    },
+    {
+      "road": "east_road",
+      "count": 3
     }
   ],
-  "traffic": []
+  "traffic": [],
+  "island": {
+    "center": [
+      30,
+      20
+    ],
+    "radius": 270,
+    "beach": [
+      1,
+      0.2
+    ],
+    "mountain": {
+      "at": [
+        10,
+        -250
+      ],
+      "height": 125,
+      "radius": 160,
+      "levels": [
+        16,
+        50,
+        95
+      ]
+    },
+    "mainland": {
+      "north_of": 150,
+      "pass_road": [
+        [
+          -120,
+          5
+        ],
+        [
+          -135,
+          6
+        ],
+        [
+          -172,
+          -22
+        ],
+        [
+          -196,
+          -70
+        ],
+        [
+          -178,
+          -118
+        ],
+        [
+          -140,
+          -150
+        ],
+        [
+          -168,
+          -190
+        ],
+        [
+          -222,
+          -212
+        ],
+        [
+          -238,
+          -258
+        ],
+        [
+          -196,
+          -292
+        ],
+        [
+          -150,
+          -318
+        ],
+        [
+          -172,
+          -360
+        ],
+        [
+          -226,
+          -392
+        ],
+        [
+          -240,
+          -440
+        ],
+        [
+          -222,
+          -520
+        ],
+        [
+          -214,
+          -640
+        ],
+        [
+          -206,
+          -780
+        ]
+      ],
+      "east_pass": [
+        [
+          484,
+          -14
+        ],
+        [
+          500,
+          -15
+        ],
+        [
+          555,
+          -55
+        ],
+        [
+          585,
+          -130
+        ],
+        [
+          560,
+          -205
+        ],
+        [
+          605,
+          -275
+        ],
+        [
+          655,
+          -340
+        ],
+        [
+          635,
+          -430
+        ],
+        [
+          680,
+          -520
+        ],
+        [
+          715,
+          -640
+        ],
+        [
+          735,
+          -800
+        ],
+        [
+          745,
+          -1000
+        ]
+      ]
+    },
+    "paddy_path": [[67.6, -50], [80, -51], [87, -54], [92, -61], [95, -70], [97, -82], [
+        100,
+        -92
+      ],
+      [
+        140,
+        -118
+      ],
+      [
+        178,
+        -136
+      ],
+      [
+        208,
+        -158
+      ],
+      [
+        232,
+        -185
+      ],
+      [
+        242,
+        -210
+      ]
+    ],
+    "river": [
+      [
+        395,
+        -680
+      ],
+      [
+        375,
+        -540
+      ],
+      [
+        400,
+        -420
+      ],
+      [
+        392,
+        -300
+      ],
+      [
+        410,
+        -190
+      ],
+      [
+        392,
+        -70
+      ],
+      [
+        412,
+        60
+      ],
+      [
+        402,
+        95
+      ]
+    ],
+    "paddies": [
+      {
+        "at": [
+          240,
+          -235
+        ],
+        "size": [
+          135,
+          50
+        ],
+        "height": 24
+      },
+      {
+        "at": [
+          110,
+          -330
+        ],
+        "size": [
+          95,
+          36
+        ],
+        "height": 90
+      },
+      {
+        "at": [
+          -70,
+          -320
+        ],
+        "size": [
+          85,
+          32
+        ],
+        "height": 85
+      }
+    ],
+    "dam": {
+      "at_z": -440,
+      "width": 90,
+      "height": 14
+    },
+    "branches": [
+      {
+        "kind": "trib",
+        "line": [
+          [
+            520,
+            -640
+          ],
+          [
+            495,
+            -520
+          ],
+          [
+            460,
+            -400
+          ],
+          [
+            420,
+            -320
+          ],
+          [
+            400,
+            -290
+          ]
+        ]
+      },
+      {
+        "kind": "trib",
+        "line": [
+          [
+            255,
+            -540
+          ],
+          [
+            300,
+            -440
+          ],
+          [
+            345,
+            -350
+          ],
+          [
+            385,
+            -250
+          ]
+        ]
+      },
+      {
+        "kind": "trib",
+        "line": [
+          [
+            600,
+            -380
+          ],
+          [
+            545,
+            -300
+          ],
+          [
+            480,
+            -230
+          ],
+          [
+            410,
+            -170
+          ]
+        ]
+      },
+      {
+        "kind": "delta",
+        "line": [
+          [
+            405,
+            30
+          ],
+          [
+            378,
+            72
+          ],
+          [
+            360,
+            125
+          ]
+        ]
+      },
+      {
+        "kind": "delta",
+        "line": [
+          [
+            405,
+            30
+          ],
+          [
+            440,
+            62
+          ],
+          [
+            470,
+            100
+          ]
+        ]
+      }
+    ],
+    "bridge": {
+      "from": [
+        366,
+        -7
+      ],
+      "to": [
+        416,
+        -10
+      ],
+      "width": 7,
+      "rise": 3.2
+    }
+  }
 }

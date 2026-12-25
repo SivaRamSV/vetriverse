@@ -2,13 +2,14 @@
 
 Each person always has the same voice, whatever language they reply in:
 - First choice: Gemini's own speech (the TTS-capable Gemini model), which reads Tamil, Tanglish and English
-  naturally and can be told how to sound ("a warm, middle-aged shopkeeper from Nagercoil").
+  naturally and can be told how to sound ("a warm, middle-aged shopkeeper from a small coastal town").
 - Second choice: Google Cloud Text-to-Speech Chirp 3 HD voices for Tamil (ta-IN), same voice names.
 Both use the gcloud login the brain already has for Gemini. If neither works, the page falls back to the
 computer's own voices and says so.
 """
 from __future__ import annotations
 
+import re
 import base64
 import io
 import json
@@ -23,7 +24,7 @@ log = logging.getLogger("town")
 
 # who -> (voice name, how they sound)
 VOICES = {
-    "annachi": ("Charon", "a warm, unhurried, middle-aged Tamil shopkeeper from Nagercoil"),
+    "annachi": ("Charon", "a warm, unhurried, middle-aged Tamil shopkeeper from a small coastal town"),
     "raja": ("Puck", "a cheerful 23-year-old Tamil shop boy, quick and friendly"),
     "mani": ("Fenrir", "a lively 26-year-old Tamil delivery boy, casual and upbeat"),
     "selvam": ("Orus", "a calm, steady 41-year-old Tamil godown worker"),
@@ -31,6 +32,12 @@ VOICES = {
 }
 TTS_MODELS = [m for m in [os.environ.get("TOWN_TTS_MODEL"), "gemini-2.5-flash-tts", "gemini-2.5-flash-preview-tts",
                           "gemini-2.5-pro-tts"] if m]
+
+
+# the hellos the page says by itself, word for word; only the visitor's name changes
+GREETING = re.compile(r"(Vanakkam|Vaanga) [\w .'-]{1,24}! (" + "|".join(re.escape(g) for g in (
+    "Naan Raja, packing ellam naan dhaan. Enna therinjikkanum?", "Naan Mani, delivery boy. Kelunga!",
+    "Naan Selvam, indha godown en poruppu. Enna venum?", "Enna venum? Arisi, paruppu, ennai… ellam irukku.")) + ")")
 
 
 class Voice:
@@ -51,7 +58,8 @@ class Voice:
 
     def may_speak(self, text):
         t = text.strip()
-        return t in self.allowed or (len(t) < 140 and t.lower().startswith(("vaanga", "vanakkam")))
+        with self.lock:
+            return t in self.allowed or bool(GREETING.fullmatch(t))
 
     # ---------- the Google calls ----------
     def _token(self):

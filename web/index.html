@@ -2,12 +2,14 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Our Town</title>
-<meta name="claude:search" content="A small Tamil Nadu town you can walk around in the browser: a bazaar, the Annachi Kadai grocery, a bus stand, a market, a school, a church, a hospital and a temple, with hills and the sea. Real physics, motion-captured people and autos on the road. A 3D town demo, like a tiny open-world game.">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/noto-sans-tamil@5/700.css">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/poppins@5/500.css">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/poppins@5/700.css">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net https://cdn.babylonjs.com https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://accounts.google.com/gsi/style; font-src 'self' data: https://cdn.jsdelivr.net; img-src 'self' data: blob: https://assets.babylonjs.com https://*.googleusercontent.com; media-src 'self' data: blob:; worker-src 'self' blob:; connect-src 'self' data: blob: https://cdn.jsdelivr.net https://cdn.babylonjs.com https://assets.babylonjs.com https://accounts.google.com/gsi/ http://127.0.0.1:8765 http://127.0.0.1:8766; frame-src https://accounts.google.com/gsi/ http://127.0.0.1:8765 http://127.0.0.1:8766; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
+<title>Vetri World</title>
+<meta name="claude:search" content="A small made-up coastal town you can walk around in the browser: a bazaar, the Annachi Kadai grocery, a bus stand, a market, a school, a church, a hospital and a temple, with hills and the sea. Real physics, motion-captured people and autos on the road. A 3D town demo, like a tiny open-world game.">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/noto-sans-tamil@5.3.1/700.css" integrity="sha384-xpouNRDDb7hT1Ybt2cwfRH22ZX0J9W33EsOadEi0XyAXgAwhbB8Jb87Ld3DmGcAn" crossorigin="anonymous">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/poppins@5.3.0/500.css" integrity="sha384-j9dRjQjJ1DfWn6+V5kg9BeRstVPch6xZMS+Ua95he3U41AigQrIacOslAch2ZNqS" crossorigin="anonymous">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/poppins@5.3.0/700.css" integrity="sha384-IjoWVK8fmcwJvwwg+VOYlU+VEMLvHV8DB8wzYLCPk2QffI01MxZqEVjFV+CiFoIC" crossorigin="anonymous">
 <style>
   html, body { margin: 0; height: 100%; overflow: hidden; background: #cfe3ee; font: 15px/1.4 Poppins, system-ui, sans-serif; color: #2b2118; }
   #c { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; outline: none; z-index: 0; }
@@ -23,7 +25,10 @@
   #keys span { white-space: nowrap; }
   kbd { display: inline-block; min-width: 22px; padding: 1px 7px; margin-right: 4px; border-radius: 6px; background: #fff; color: #2b2118; font: 700 12px/1.5 Poppins, sans-serif; text-align: center; box-shadow: 0 2px 0 #8a7a66; }
   #menuhint { background: #ffc93c; color: #2b2118; border: 3px solid #2b2118; border-radius: 12px; padding: 5px 10px; font-weight: 700; font-size: 13px; cursor: pointer; }
+  #mapClose { display: none; right: calc(5vw + 10px); top: calc(5vh + 9px); z-index: 61; min-height: 40px; background: #ffc93c; color: #2b2118; border: 2px solid #2b2118; border-radius: 10px; padding: 4px 14px; font: 700 14px Poppins, sans-serif; cursor: pointer; }
   #bigmap { inset: 5vh 5vw; width: 90vw; height: 90vh; border: 3px solid #2b2118; border-radius: 16px; display: none; cursor: pointer; }
+  #mapkeys > :not(#menuhint) { padding: 4px 8px; background: rgb(20 16 12 / .72); color: #fff; border-radius: 10px; }
+  @media (max-width: 1000px) { #title small, #stats { display: none; } #where { left: auto; right: 16px; transform: none; max-width: 55vw; } #keys { font-size: 12px; } }
   @media (max-width: 700px) { #minimap { width: 130px; height: 130px; } #mapkeys { width: 130px; bottom: 156px; } #keys { max-width: calc(100vw - 180px); } }
   #fade { inset: 0; background: #000; opacity: 0; pointer-events: none; transition: opacity .3s; }
   #guidebtn { left: 16px; top: 74px; display: none; background: #2f7a52; color: #fff; border: 3px solid #2b2118; border-radius: 12px; padding: 6px 14px; font: 700 14px Poppins, sans-serif; cursor: pointer; }
@@ -31,20 +36,29 @@
   #guide { left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(460px, 92vw); display: none; color: #fff; padding: 8px; }
   #guideSay { font: 700 22px/1.3 Poppins, sans-serif; margin-bottom: 14px; text-shadow: 0 2px 6px #000; }
   #guideSay::before { content: "VETRI · your guide"; display: block; font-size: 13px; letter-spacing: 0; color: #3ddc84; margin-bottom: 4px; }
+  #guide.show { top: auto; bottom: 22px; transform: translateX(-50%); width: min(620px, 94vw); background: rgb(20 16 12 / .82); border-radius: 16px; padding: 14px 16px; z-index: 61; }   /* the guided tour: a card below, the shop stays in view */
+  #guide.show #guideSay { font-size: 17px; line-height: 1.45; font-weight: 600; }
+  #guideShow:empty { display: none; } #guideShow { position: relative; margin: 0 0 12px; padding-bottom: 8px; }
+  #guideShow p { width: fit-content; max-width: 88%; margin: 0 0 6px; padding: 8px 12px; border-radius: 12px; color: #111; font-size: 15px; text-shadow: none; background: #fff; } #guideShow p.you { margin-left: auto; background: #d9fdd3; }
+  #guideShow p.you::after { content: ' ✓✓'; color: #34a0d8; font-size: 12px; } #guideShow p.vetri::before { content: 'Annachi Kadai · Vetri'; display: block; color: #1f6f78; font-size: 12px; font-weight: 700; }
+  #guideShow i { position: absolute; left: 0; bottom: 0; height: 3px; width: 100%; border-radius: 2px; background: #ffc93c; transform-origin: left; animation: filmbar linear both; } @keyframes filmbar { from { transform: scaleX(0); } }
+  body.film #tabView { top: 56px; transform: translateX(-50%); height: calc(100vh - 330px); min-height: 200px; } @media (max-width: 700px) { body.film #tabView { height: calc(100vh - 460px); } }
+  #guide.show #guideOpts { display: flex; flex-wrap: wrap; gap: 8px; } #guide.show button { width: auto; flex: 1 1 auto; text-align: center; border: 2px solid rgb(255 255 255 / .5); border-radius: 12px; }
+  #guide.show button:first-child { background: #ffc93c; color: #2b2118; border-color: #ffc93c; }
   #guide button { display: block; width: 100%; text-align: left; margin-top: 6px; padding: 12px 16px; min-height: 48px; background: rgb(0 0 0 / .55); color: #fff; border: 0; border-left: 5px solid transparent; border-radius: 6px; font: 600 16px Poppins, sans-serif; cursor: pointer; }
   #guide button:hover, #guide button:focus { background: rgb(255 255 255 / .92); color: #111; border-left-color: #3ddc84; outline: none; }
   #guide button:disabled { opacity: .45; cursor: default; background: rgb(0 0 0 / .4); color: #ddd; }
   #help { display: none !important; }
   #help-old { left: 16px; bottom: 16px; background: rgb(43 33 24 / .72); color: #fff; border-radius: 10px; padding: 8px 12px; font-size: 13px; max-width: 60vw; }
-  #chat { right: 18px; top: 60px; bottom: 260px; width: min(420px, 92vw); z-index: 30; background: #fffdf6; border: 3px solid #2b2118; border-radius: 14px; padding: 12px; }
-  #chat { display: none; }
+  #chat { right: 18px; top: 60px; bottom: 260px; width: min(420px, 92vw); z-index: 30; background: #fffdf6; border: 3px solid #2b2118; border-radius: 14px; padding: 12px; box-sizing: border-box; flex-direction: column; }
+  #chat { display: none; margin-bottom: var(--kb, 0px); } #chatRow button { flex: none; } #chat[style*="block"] { display: flex !important; }
   #chatTop { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 17px; }
   #chatTop button, #chatRow button { background: #ffc93c; border: 2px solid #2b2118; border-radius: 10px; padding: 6px 12px; font: 700 14px Poppins, sans-serif; cursor: pointer; min-height: 40px; }
   #chatHint { font-size: 12px; color: #6b5d4d; margin: 4px 0 8px; }
-  #chatLog { overflow-y: auto; height: calc(100% - 210px); min-height: 120px; font-size: 15px; }
+  #chatLog { overflow-y: auto; flex: 1 1 0; min-height: 60px; font-size: 15px; }
   #chatLog p { margin: 0 0 8px; } #chatLog .you b { color: #1d4f91; } #chatLog p b { color: #b3261e; } #chatLog .note { color: #8a7a66; font-size: 13px; }
   #chatBill { background: #fff3cc; border: 2px solid #2b2118; border-radius: 10px; padding: 8px 10px; margin: 8px 0; font: 13px/1.4 Poppins, sans-serif; white-space: pre-wrap; }
-  #chatRow { display: flex; gap: 8px; } #chatRow input { flex: 1; min-height: 44px; font: 16px Poppins, sans-serif; border: 2px solid #2b2118; border-radius: 10px; padding: 0 10px; }
+  #chatRow { display: flex; gap: 8px; } #chatRow input { flex: 1 1 0; min-width: 0; width: 0; min-height: 44px; font: 16px Poppins, sans-serif; border: 2px solid #2b2118; border-radius: 10px; padding: 0 10px; }
   /* the tablet views, in the Vetri app's own look: cream page, teal bar, ink text, yellow accents */
   #tabView { left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(820px, 94vw); height: min(580px, 86vh); z-index: 40; display: none;
     background: #fff4e0; color: #2b2118; border: 14px solid #161616; border-radius: 26px; box-shadow: 0 20px 60px rgb(0 0 0 / .6); padding: 0 22px 18px; overflow-y: auto; font-size: 15px; }
@@ -61,30 +75,41 @@
   #tabView.app { width: min(1180px, 96vw); height: min(780px, 90vh); padding: 0; background: #fff4e0; overflow: hidden; }
   #tabView.app #tabBody, #tabView.app iframe { width: 100%; height: 100%; border: 0; display: block; }
   #tabView.app #tabClose { position: absolute; right: 10px; top: 10px; z-index: 2; }
+  @media (max-width: 700px) { #start > div { padding: 24px 20px; } #start h1 { font-size: 26px; } #start p { font-size: 15px; } }
+  @media (max-height: 499px) and (orientation: landscape) {   /* a phone held sideways: everything fits without scrolling */
+    #start { padding: 6px; } #start > div { width: min(620px, 100%); padding: 12px 18px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; }
+    #start > div > * { grid-column: 1 / -1; margin: 0 !important; } #start h1 { font-size: 21px; } #start p { font-size: 13.5px; line-height: 1.35; }
+    #start > div > #go, #start > div > #watch { grid-column: auto; min-height: 44px; font-size: 15px; } #visitorName { margin-bottom: 0 !important; } #start > div > #go[style*="none"] ~ #watch { grid-column: 1 / -1; }
+  }
+  body.filming #mapkeys, body.filming #keys { visibility: hidden; }
+  @media (max-height: 499px) and (orientation: landscape) {   /* a phone held sideways: the words on the left, the picture on the right */
+    #guide.show { left: 10px; bottom: 10px; transform: none; width: 47vw; max-height: calc(100vh - 80px); overflow-y: auto; padding: 10px 12px; }
+    #guide.show #guideSay { font-size: 14px; line-height: 1.35; } #guide.show button { padding: 6px 10px; min-height: 44px; font-size: 14px; } #guideShow p { font-size: 13px; }
+    body.film #tabView { left: auto; right: 10px; top: 10px; transform: none; width: 44vw; height: calc(100vh - 20px); }
+  }
   #bubbles { position: fixed; inset: 0; pointer-events: none; z-index: 8; overflow: hidden; }
   .bubble { position: absolute; transform: translate(-50%, -100%); max-width: 260px; background: #fffdf6; color: #2b2118; border: 2px solid #2b2118;
     border-radius: 14px; padding: 6px 10px; font: 500 13px/1.35 Poppins, "Noto Sans Tamil", sans-serif; box-shadow: 0 4px 12px rgb(0 0 0 / .25); }
   .bubble b { display: block; font-size: 11px; color: #b3261e; }
   .bubble::after { content: ''; position: absolute; left: 50%; bottom: -9px; margin-left: -7px; border: 7px solid transparent; border-top-color: #2b2118; border-bottom: 0; }
   .bubble.vetri { background: #e7f4f2; border-color: #1f6f78; } .bubble.vetri b { color: #1f6f78; }
-  #phone { right: 22px; bottom: 22px; width: 300px; height: 560px; max-height: 84vh; z-index: 40; display: none; background: #111; border-radius: 34px; padding: 12px; box-shadow: 0 16px 50px rgb(0 0 0 / .6); }
+  #phone { right: 22px; bottom: 22px; width: 300px; height: 560px; max-height: min(84vh, calc(100vh - 44px - var(--kb, 0px))); margin-bottom: var(--kb, 0px); box-sizing: border-box; z-index: 55; display: none; background: #111; border-radius: 34px; padding: 12px; box-shadow: 0 16px 50px rgb(0 0 0 / .6); }
   #phoneIn { background: #ece5dd; border-radius: 24px; height: 100%; display: flex; flex-direction: column; overflow: hidden; }
   #phoneTop { background: #075e54; color: #fff; padding: 12px 14px; display: flex; justify-content: space-between; align-items: center; font-size: 15px; }
   #phoneTop small { display: block; font-size: 11px; opacity: .8; } #phoneTop button { background: none; border: 0; color: #fff; font-size: 20px; cursor: pointer; }
   #phoneLog { flex: 1; overflow-y: auto; padding: 10px; font-size: 14px; }
   #phoneLog p { margin: 0 0 8px; padding: 7px 10px; border-radius: 10px; max-width: 82%; white-space: pre-wrap; box-shadow: 0 1px 1px rgb(0 0 0 / .15); }
   #phoneLog .you { background: #dcf8c6; margin-left: auto; } #phoneLog .shop { background: #fff; } #phoneLog .note { background: none; box-shadow: none; color: #6b6b6b; font-size: 12px; text-align: center; max-width: 100%; }
-  #phoneRow { display: flex; gap: 6px; padding: 8px; background: #f0f0f0; } #phoneRow input { flex: 1; min-height: 40px; border: 0; border-radius: 20px; padding: 0 12px; font: 15px Poppins, sans-serif; }
-  #phoneRow button { background: #075e54; color: #fff; border: 0; border-radius: 20px; padding: 0 14px; font: 700 14px Poppins, sans-serif; cursor: pointer; }
-  #voiceRow { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; font-size: 13px; flex-wrap: wrap; }
-  #micBtn { background: #1f6f78; color: #fff; border: 2px solid #2b2118; border-radius: 22px; padding: 8px 16px; font: 700 15px Poppins, sans-serif; cursor: pointer; min-height: 44px; }
-  #micBtn.on { background: #c8421c; animation: micPulse 1s infinite; } @keyframes micPulse { 50% { box-shadow: 0 0 0 8px rgb(200 66 28 / .25); } }
-  #micLang { min-height: 36px; border: 2px solid #2b2118; border-radius: 10px; font: 14px Poppins, sans-serif; }
-  #micState { color: #6b5d4d; font-size: 12px; }
+  #phoneLog .typing, #chatLog .typing { color: #075e54; font-style: italic; animation: typing 1.2s ease-in-out infinite alternate; } @keyframes typing { from { opacity: .45; } }
+  #phoneRow { display: flex; gap: 6px; padding: 8px; background: #f0f0f0; } #phoneRow input { flex: 1 1 0; min-width: 0; width: 0; min-height: 44px; border: 0; border-radius: 20px; padding: 0 12px; font: 16px Poppins, sans-serif; }
+  #phoneRow button { flex: none; min-height: 44px; background: #075e54; color: #fff; border: 0; border-radius: 20px; padding: 0 14px; font: 700 14px Poppins, sans-serif; cursor: pointer; }
   #brainState { font-size: 11px; color: #8a7a66; margin-top: 6px; }
   #say { left: 50%; bottom: 90px; transform: translateX(-50%); background: #fffdf6; border: 3px solid #2b2118; border-radius: 14px; padding: 10px 16px; max-width: 520px; display: none; }
   #start { inset: 0; display: grid; place-items: center; background: rgb(20 30 40 / .35); }
-  #start div { background: #fffdf6; border: 3px solid #2b2118; border-radius: 16px; padding: 26px 30px; max-width: 440px; }
+  .who { flex: 1; min-height: 44px; display: flex; align-items: center; justify-content: center; gap: 8px; border: 2px solid #2b2118; border-radius: 10px; font-weight: 700; cursor: pointer; box-sizing: border-box; } .who:has(input:checked) { background: #ffc93c; } .who:has(input:focus-visible) { outline: 3px solid #1d4f91; }
+  #start > div { background: #fffdf6; border: 3px solid #2b2118; border-radius: 16px; padding: 26px 30px; max-width: 440px; }
+  #start { z-index: 70; overflow-y: auto; padding: 12px; box-sizing: border-box; } #start > div { box-sizing: border-box; width: min(440px, 100%); } #start #watch { background: transparent; }
+  #lookBox { display: flex; gap: 10px; margin: 0 0 12px; }
   #start h1 { margin: 0 0 6px; font-size: 30px; line-height: 1.1; }
   #start p { margin: 0 0 16px; }
   #start button { width: 100%; min-height: 48px; font: 700 17px Poppins, sans-serif; background: #ffc93c; border: 3px solid #2b2118; border-radius: 12px; cursor: pointer; }
@@ -94,31 +119,86 @@
   #pad { left: 24px; bottom: 90px; width: 120px; height: 120px; border-radius: 50%; background: rgb(255 255 255 / .25); border: 2px solid rgb(255 255 255 / .6); display: none; touch-action: none; }
   #pad i { position: absolute; left: 40px; top: 40px; width: 40px; height: 40px; border-radius: 50%; background: rgb(255 255 255 / .8); }
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+  #watch { width: 100%; min-height: 44px; margin-top: 10px; font: 600 15px Poppins, sans-serif; background: transparent; color: #2b2118; border: 2px solid #2b2118; border-radius: 10px; cursor: pointer; }
+  #watch:disabled { display: none; }
+  #watchBar { left: 16px; bottom: 16px; top: auto; width: min(360px, calc(100vw - 32px)); box-sizing: border-box; background: rgb(255 250 240 / .95); color: #2b2118; border-radius: 14px; padding: 12px 16px; z-index: 20; font-size: 14px; }
+  #watchBar ul { list-style: none; margin: 6px 0 10px; padding: 0; } #watchBar li { padding: 4px 0; border-top: 1px solid rgb(43 33 24 / .15); overflow-wrap: anywhere; }
+  #watchBar li:last-child { font-weight: 600; }
+  #turn { margin: 0 0 8px; font-weight: 600; } #turn:empty { display: none; } #turn.yours { background: #1f6f3a; color: #fff; padding: 8px 10px; border-radius: 8px; }
+  #timeLeft { left: 16px; top: 66px; background: rgb(28 24 20 / .85); color: #fff; border-radius: 10px; padding: 6px 12px; font: 600 14px Poppins, sans-serif; font-variant-numeric: tabular-nums; }
+  #timeLeft.soon { background: #b3261e; }
+  #enter, #join { min-height: 44px; padding: 0 16px; font: 700 14px Poppins, sans-serif; background: #ffcf56; color: #2b2118; border: 2px solid #2b2118; border-radius: 10px; cursor: pointer; }
+  #watchBar small { display: block; margin-top: 8px; }
+  @media (max-width: 700px) {   /* phones: the watching panel takes the bottom, so no round map there, and only the two latest lines */
+    #watchBar li:nth-last-child(n+3) { display: none; } #watchBar:not([style*="none"]) ~ #minimap, body.watching #minimap, body.watching #pad, body.watching #jump { display: none !important; }
+  }
+  /* touch screens: buttons instead of keys (js/touch.js) */
+  #run, #acts, #touchBar { display: none; }
+  body.touch #keys, body.touch #mapkeys, body.touch #help { display: none !important; }
+  body.touch .panel button, body.touch #pad, body.touch #jump, body.touch #run { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }
+  body.touch #pad { width: 140px; height: 140px; left: 26px; bottom: 34px; background: rgb(20 16 12 / .35); touch-action: none; z-index: 20; }
+  body.touch #pad i { left: 46px; top: 46px; width: 48px; height: 48px; }
+  body.touch #jump, body.touch #run { width: 78px; height: 78px; border-radius: 50%; border: 2px solid rgb(255 255 255 / .75); background: rgb(20 16 12 / .5); color: #fff; font: 700 16px Poppins, sans-serif; z-index: 20; }
+  body.touch #jump { right: 24px; bottom: 34px; }
+  body.touch #run { right: 114px; bottom: 34px; }
+  body.touch #run[aria-pressed=true] { background: #ffc93c; color: #2b2118; border-color: #2b2118; }
+  #acts { left: 50%; bottom: 128px; transform: translateX(-50%); gap: 10px; z-index: 21; }
+  #acts button { min-height: 52px; padding: 8px 20px; border-radius: 14px; border: 3px solid #2b2118; background: #ffc93c; color: #2b2118; font: 700 16px Poppins, sans-serif; white-space: nowrap; }
+  #act2 { background: #fffdf6 !important; }
+  body.touch #title small, body.touch #stats { display: none; }
+  #touchBar { left: 16px; top: 108px; flex-direction: column; gap: 8px; z-index: 20; }
+  #touchBar button { min-height: 44px; min-width: 96px; padding: 6px 12px; border-radius: 12px; border: 2px solid rgb(255 255 255 / .5); background: rgb(20 16 12 / .6); color: #fff; font: 600 14px Poppins, sans-serif; }
+  #touchBar button[hidden] { display: none; }
+  body.t-on #touchBar { display: flex; } body.t-walk #acts { display: flex; }
+  body.touch #pad, body.touch #jump { display: none; }
+  body.t-walk #pad, body.t-walk #jump, body.t-walk #run { display: block !important; }
+  body.touch #minimap { top: 66px; bottom: auto; width: 150px; height: 150px; }
+  body.touch #say { bottom: 200px; }
+  body.touch #godHint { top: auto !important; bottom: 24px; width: max-content; max-width: 86vw; box-sizing: border-box; text-align: center; }
+  body.touch #chat { bottom: 16px; }
+  @media (max-width: 700px) { #chat { left: 10px; right: 10px; width: auto; } body.touch #bigmap { top: 18vh; bottom: auto; height: 100vw; max-height: 64vh; } #mapClose { top: calc(18vh + 9px); } }
+  @media (max-height: 499px) { body.touch #chat { top: 8px; bottom: 8px; } #chatHint { display: none; } #chatBill { max-height: 64px; overflow-y: auto; } }
+  @media (max-width: 700px) {
+    body.touch #minimap { width: 100px; height: 100px; } body.touch #pad { width: 120px; height: 120px; left: 16px; bottom: 24px; } body.touch #pad i { left: 36px; top: 36px; }
+    body.touch #jump, body.touch #run { width: 66px; height: 66px; font-size: 14px; bottom: 24px; } body.touch #jump { right: 14px; } body.touch #run { right: 88px; }
+    #touchBar button { min-width: 84px; font-size: 13px; } #acts { flex-direction: column; bottom: 160px; }
+  }
+  @media (max-height: 480px) { #touchBar { flex-flow: column wrap; max-height: calc(100vh - 270px); min-height: 96px; } #acts { bottom: 24px !important; } body.touch #minimap { width: 90px; height: 90px; } }
+  body.watching #pad, body.watching #jump { display: none !important; }
+  #chat, #tabView { z-index: 60; }   /* above the menu and view hints */
+  .bubble.thought { max-width: 270px; width: max-content; font-size: 14px; z-index: 21; }
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
-<div id="title" class="panel">Our Town<small>A Tamil Nadu street, in your browser</small></div>
+<div id="title" class="panel">Vetri World<small>A village where AI helps run the shops</small></div>
 <div id="stats" class="panel">Starting…</div>
 <div id="where" class="panel"></div>
 <canvas id="minimap" class="panel" width="210" height="210" title="Map (M)"></canvas>
-<div id="mapkeys" class="panel"><div id="menuhint">Press <kbd>Tab</kbd> for the menu</div></div>
+<div id="mapkeys" class="panel"><div id="menuhint">Press <kbd>Tab</kbd> for the menu</div><div id="resetView" style="cursor:pointer;margin-top:6px">Reset view <kbd>R</kbd></div></div>
 <div id="keys" class="panel">
   <span><kbd>↑</kbd>walk</span><span><kbd>↓</kbd>back</span><span><kbd>←</kbd><kbd>→</kbd>turn</span><span><kbd>Shift</kbd>run</span>
-  <span><kbd>Space</kbd>jump</span><span><kbd>E</kbd>talk</span><span><kbd>C</kbd>your eyes</span><span><kbd>M</kbd>big map</span><span><kbd>P</kbd>your phone</span><span><kbd>T</kbd>open a tablet</span>
+  <span><kbd>Space</kbd>jump</span><span><kbd>E</kbd>talk</span><span><kbd>C</kbd>your eyes</span><span><kbd>G</kbd>god view</span><span><kbd>M</kbd>big map</span><span><kbd>P</kbd>your phone</span><span><kbd>F</kbd>scooter</span><span><kbd>R</kbd>reset view</span><span><kbd>T</kbd>open a tablet</span>
   <span><kbd>Tab</kbd>menu &amp; guide</span><span>drag: look around · scroll: zoom</span>
 </div>
 <canvas id="bigmap" class="panel"></canvas>
+<button id="mapClose" class="panel" type="button">Close ✕</button>
 <div id="help" class="panel">↑ walk · ↓ back · ← → turn · Shift run · Space jump · C eye view · M map · Tab or G menu · drag to look around · scroll to zoom · E talk  (W A S D work too)</div>
 <div id="say" class="panel"></div>
 <div id="pad" class="panel"><i></i></div>
 <button id="jump" class="panel" type="button">Jump</button>
+<button id="run" class="panel" type="button" aria-pressed="false">Run</button>
+<div id="acts" class="panel"><button id="act" type="button"></button><button id="act2" type="button"></button></div>
+<div id="touchBar" class="panel"><button type="button" data-key="Tab">Menu</button><button type="button" data-key="KeyP">Phone</button><button type="button" data-key="KeyM">Map</button><button type="button" data-key="KeyC">Your eyes</button><button type="button" data-key="KeyG">God view</button><button type="button" data-key="KeyR">Reset view</button></div>
 <div id="error" class="panel"></div>
 <div id="fade" class="panel"></div>
 <button id="guidebtn" class="panel" type="button" style="visibility:hidden">Menu</button>
 <div id="vignette" class="panel"></div>
-<div id="guide" class="panel"><div id="guideSay"></div><div id="guideOpts"></div></div>
+<div id="guide" class="panel"><div id="guideSay"></div><div id="guideShow"></div><div id="guideOpts"></div></div>
 <div id="bubbles"></div>
+<div id="godHint" class="panel" style="display:none;left:50%;top:16px;transform:translateX(-50%);background:rgb(31 111 120 / .92);color:#fff;border-radius:12px;padding:8px 16px;font:600 14px Poppins,sans-serif;z-index:20">God view · click a dot to see their thoughts · drag to turn · scroll to zoom · G or zoom in to go back to your person</div>
+<div id="timeLeft" class="panel" role="timer" style="display:none"></div>
+<div id="watchBar" class="panel" style="display:none"><b>Watching from above</b><ul id="news" aria-live="polite">Waiting for news from the shop…</ul><p id="turn" role="status"></p><div class="signin-slot" id="watchSignin"></div><button id="enter" type="button">Walk into the town</button><button id="join" type="button" style="display:none">Wait in line</button><small>Click a dot to see what that person is thinking. Click empty ground to go back up. Drag to turn, scroll to zoom.</small></div>
 <div id="tabView" class="panel"><button id="tabClose" type="button">Close ✕</button><div id="tabBody"></div></div>
 <div id="phone" class="panel"><div id="phoneIn">
   <div id="phoneTop"><div><b>Annachi Kadai</b><small>WhatsApp · answered by Vetri</small></div><button id="phoneClose" type="button" aria-label="Put the phone away">✕</button></div>
@@ -130,38 +210,41 @@
   <div id="chatHint"></div>
   <div id="chatLog"></div>
   <pre id="chatBill">Your bill is empty.</pre>
-  <div id="voiceRow"><button id="micBtn" type="button" title="Tap to talk (or hold the Option key)">🎤 Tap to talk</button><select id="micLang" aria-label="Language you speak"><option value="ta-IN">தமிழ்</option><option value="en-IN">English</option></select><label><input id="voiceOn" type="checkbox" checked> They talk back</label><span id="micState"></span></div>
-  <div id="chatRow"><input id="chatInput" placeholder="…or type here" autocomplete="off"><button id="chatSend" type="button">Send</button></div>
+  <div id="chatRow"><input id="chatInput" placeholder="Type here, in Tamil or English" autocomplete="off"><button id="chatSend" type="button">Send</button></div>
   <div id="brainState"></div>
 </div>
 <div id="start" class="panel"><div>
-  <h1>Welcome to Our Town</h1>
-  <p>A Kanyakumari-district town: a busy bazaar street, the bus stand, the vegetable market and the temple below the hills. Find the Annachi Kadai and walk inside: a full supermarket with Vetri working at the counter.</p>
-  <label for="visitorName" style="display:block;font-weight:700;margin-bottom:4px">Your name</label>
-  <input id="visitorName" maxlength="24" placeholder="So people in town can greet you" style="width:100%;min-height:44px;font:16px Poppins,sans-serif;border:2px solid #2b2118;border-radius:10px;padding:6px 10px;margin-bottom:12px;box-sizing:border-box">
+  <h1>Welcome to Vetri World</h1>
+  <p>A made-up town where a shop works with an AI agent. Walk in, and Vetri will show you around. Each visit is up to 30 minutes.</p>
+  <div id="nameBox"><label for="visitorName" style="display:block;font-weight:700;margin-bottom:4px">Your name</label>
+  <input id="visitorName" maxlength="24" placeholder="So people can greet you" style="width:100%;min-height:44px;font:16px Poppins,sans-serif;border:2px solid #2b2118;border-radius:10px;padding:6px 10px;margin-bottom:12px;box-sizing:border-box"></div>
+  <div id="lookBox" role="radiogroup" aria-label="You are" ><label class="who"><input type="radio" name="look" value="man" checked> Man</label><label class="who"><input type="radio" name="look" value="woman"> Woman</label></div>
+  <div id="signinBox" style="display:none;margin:0 0 12px"><div style="font-size:14px;margin-bottom:8px;text-align:center">Sign in with Google to walk into the town and talk to its people:</div><div class="signin-slot" id="signinSlot" style="display:flex;justify-content:center;min-height:44px"></div><div style="font-size:12px;margin-top:6px;text-align:center;color:#6b5d4d">The owner of this site can see your name, email, when you came and how long you stayed.</div></div>
+  <p id="fullBox" role="status" style="display:none;font-weight:600"></p>
+  <button id="queueBtn" type="button" style="display:none">Wait in line and watch from above</button>
   <button id="go" disabled>Loading the town…</button>
+  <button id="watch" type="button" disabled>Just watch from above</button>
 </div></div>
 
-<script src="https://cdn.jsdelivr.net/npm/babylonjs@8/babylon.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/babylonjs-loaders@8/babylonjs.loaders.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/babylonjs-materials@8/babylonjs.materials.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@babylonjs/havok@1/lib/umd/HavokPhysics_umd.js"></script>
-<script>
-window.T = window.T || {};
-T.error = msg => { const e = document.getElementById('error'); e.style.display = 'block'; e.textContent += msg + '\n'; };
-addEventListener('error', e => T.error('Error: ' + e.message + (e.filename ? ' (' + e.filename.split('/').pop() + ':' + e.lineno + ')' : '')));
-addEventListener('unhandledrejection', e => T.error('Error: ' + (e.reason && e.reason.message || e.reason)));
-</script>
-<script src="js/kit.js?v=20261225073919"></script>
-<script src="js/terrain.js?v=20261225073919"></script>
-<script src="js/town.js?v=20261225073919"></script>
-<script src="js/people.js?v=20261225073919"></script>
-<script src="js/traffic.js?v=20261225073919"></script>
-<script src="js/interior.js?v=20261225073919"></script>
-<script src="js/talk.js?v=20261225073919"></script>
-<script src="js/guide.js?v=20261225073919"></script>
-<script src="js/map.js?v=20261225073919"></script>
-<script src="js/main.js?v=20261225073919"></script>
-<script>T.start().catch(e => { T.error('The town could not start: ' + (e && e.message || e)); console.error(e); });</script>
+<script src="https://cdn.jsdelivr.net/npm/babylonjs@8.56.2/babylon.js" integrity="sha384-bJ7uvrJB0MXh1qhQouRHX/NbjOQywkt/ZxeFnrMiiFYG8InDFZlQdzVpAGaMhfwZ" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/babylonjs-loaders@8.56.2/babylonjs.loaders.min.js" integrity="sha384-u+jmBF3Ig/827G8UT4kF+dDbuY0uXakBSGip6BUjiZ7IHqxA44vGxcpx76wGLI3f" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/babylonjs-materials@8.56.2/babylonjs.materials.min.js" integrity="sha384-rD90w1yCBa4kbBbtmWbsHQo6S9Fpmzt+m0jkgW4yLAjpJqKYcrYpuaU37RUr8Izd" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/@babylonjs/havok@1.3.14/lib/umd/HavokPhysics_umd.js" integrity="sha384-URPaRJYB3EqNRY2UQ8885EEn+EyR0u1XN3INF3VuTgsyAMyWywz8baP41udSMyHc" crossorigin="anonymous"></script>
+<script src="js/errors.js?v=20261226004825"></script>
+<script src="js/config.js?v=20261226004825"></script>
+<script src="js/auth.js?v=20261226004825"></script>
+<script src="js/kit.js?v=20261226004825"></script>
+<script src="js/touch.js?v=20261226004825"></script>
+<script src="js/terrain.js?v=20261226004825"></script>
+<script src="js/town.js?v=20261226004825"></script>
+<script src="js/people.js?v=20261226004825"></script>
+<script src="js/traffic.js?v=20261226004825"></script>
+<script src="js/interior.js?v=20261226004825"></script>
+<script src="js/talk.js?v=20261226004825"></script>
+<script src="js/guide.js?v=20261226004825"></script>
+<script src="js/map.js?v=20261226004825"></script>
+<script src="js/thoughts.js?v=20261226004825"></script>
+<script src="js/main.js?v=20261226004825"></script>
+<script src="js/start.js?v=20261226004825"></script>
 </body>
 </html>
