@@ -25,62 +25,14 @@ The town and everyone in it are made up. No real places, shops or people.
 
 ## Tech stack
 
-| Layer | Built with | Why |
-|---|---|---|
-| 3D town | Babylon.js, plain JavaScript | Runs in any modern browser with no install and no build step |
-| Graphics | WebGPU, WebGL 2 on phones | The fastest path on computers, the most reliable on phones |
-| Physics | Havok (WebAssembly) | Walking, jumping and pushing things feel solid |
-| People | Microsoft Rocketbox characters | Realistic rigged people with captured motion, under an open licence |
-| Town brain | Python standard library | A small server with nothing extra to install or patch |
-| AI | Gemini on Vertex AI | The shop's agent and the townspeople's thoughts |
-| Shop agent | [Vetri](https://github.com/SivaRamSV/vetri-grocery-agent) | The same agent as in the episode, running inside the brain |
-| Sign-in | Google Identity Services | Visitors sign in with the Google account they already have |
-| Hosting | GitHub Pages, Cloud Run | The page is static and free; the brain sleeps when no one visits |
-| Spend limit | Cloud Billing budget, Pub/Sub, Cloud Functions | The town closes itself if the month's bill reaches its limit |
-| Alerts and logs | Cloud Monitoring, Cloud Logging | A text message as spending grows, and a record of visits |
-| Shipping | GitHub Actions | Every publish builds and deploys the page |
-
-## Architecture
-
-```mermaid
-flowchart TB
-  V["Visitor's browser<br/>3D town page, GitHub Pages from this repo"]
-  G["Google sign-in"]
-  B["Town brain on Cloud Run<br/>sign-in check, door, limits"]
-  P["The town's people<br/>Annachi, guide, Raja, Mani, Selvam"]
-  S["Shop life<br/>WhatsApp, packing, delivery, lorry"]
-  VA["Vetri agent<br/>reads orders, checks stock, bills"]
-  UI["Vetri's real screens<br/>shown on the tablets"]
-  DB[("Shop database")]
-  AI["Gemini on Vertex AI"]
-  K["Spend switch<br/>budget, Pub/Sub, function"]
-
-  V -- "sign in" --> G
-  V -- "messages with the sign-in token" --> B
-  V -. "tablets" .-> UI
-  B --> P
-  B --> S
-  S --> VA
-  P --> AI
-  VA --> AI
-  VA --> DB
-  S --> DB
-  UI --> DB
-  K -- "closes it at the monthly limit" --> B
-```
-
-| Part | Where | What it does |
-|---|---|---|
-| `web/` | GitHub Pages (this repo) | The 3D town: walking, the scooter, the guided tour, chat, your own WhatsApp phone, the tablets, the map, god view. Text only, no voice. |
-| `brain/server.py` | Cloud Run | The only door to the AI. It checks the Google sign-in token, the page it came from, the limits and who is inside, then passes the message on. |
-| `brain/door.py` | Cloud Run | 30 visitors at a time, 30 minutes each, and a waiting line. People in the line watch from above. |
-| `brain/annachi.py` | Cloud Run | Annachi at his counter: finds what you ask for in the shop's real stock and writes your bill. |
-| `brain/guide.py` | Cloud Run | Vetri as the drone guide that flies with you and explains what is real and what is simulated. |
-| `brain/staff.py`, `brain/minds.py` | Cloud Run | Raja, Mani and Selvam: you can talk to them, and they decide what to do next on their own. |
-| `brain/shop_life.py` | Cloud Run | The shop's day: simulated WhatsApp customers, Vetri's work queue, packing, delivery trips, lorry restocks. Your own WhatsApp chat lives here too, and Vetri remembers its last 8 messages. |
-| `vetri` package | Cloud Run | The real agent from vetri-grocery-agent: it reads a message, calls tools (stock, bill, order), and replies. |
-| Vetri's screens | Cloud Run | The real shop app (counter, WhatsApp, packing, delivery, owner) shown on the tablets. View-only for visitors. |
-| `deploy/` | Your Mac | Scripts that publish the brain, publish the page, set up the spend switch, and show who visited. |
+| Layer | Built with |
+|---|---|
+| 3D town | Babylon.js, WebGPU and WebGL, Havok physics |
+| AI agents | Gemini on Vertex AI, [Vetri](https://github.com/SivaRamSV/vetri-grocery-agent) |
+| Backend | Python on Cloud Run |
+| Sign-in | Google |
+| Hosting | GitHub Pages, GitHub Actions |
+| Cost control | Cloud Billing budget that closes the town at its limit |
 
 ## How the town is drawn
 
@@ -221,6 +173,35 @@ flowchart TD
 - **Strict page rules.** A Content Security Policy allows scripts only from this site, the 3D library's CDN and Google sign-in. No inline scripts.
 - **Privacy.** The owner can see who visited (name, email, when, how long) in the project's logs; the sign-in screen says so. What people say is never logged.
 - **The tablets are view-only.** Visitors see Vetri's real app but can't send messages, mark deliveries or ask the owner's questions there.
+
+## Architecture
+
+```mermaid
+flowchart TB
+  subgraph VV["Vetriverse: a 3D town in your browser, built with Babylon.js"]
+    direction TB
+    subgraph AG["AI agents living in the town"]
+      direction LR
+      VETRI["Vetri<br/>grocery agent"]
+      FOLK["Annachi, Raja,<br/>Mani, Selvam"]
+      GUIDE["Vetri the guide"]
+    end
+    subgraph CH["What Vetri handles"]
+      direction LR
+      WA["WhatsApp orders"]
+      CO["Counter orders"]
+      SC["Shop screens<br/>owner, packing, delivery"]
+    end
+    VETRI --> CH
+  end
+  subgraph GCP["Google Cloud"]
+    direction LR
+    CR["Cloud Run<br/>the town's brain"] --> GEM["Gemini<br/>on Vertex AI"]
+  end
+  VV -- "every message" --> GCP
+```
+
+The town runs in your browser. The agents think on Google Cloud: each message goes to the town's brain on Cloud Run, which checks you are signed in and asks Gemini. Vetri is the same agent as in the [YouTube episode](https://www.youtube.com/watch?v=BA3jpSmBvJg), and new agents move in as I build them.
 
 ## Run it on your Mac
 
