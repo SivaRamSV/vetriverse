@@ -13,7 +13,7 @@ The town and everyone in it are made up. No real places, shops or people.
 ## Architecture
 
 ```mermaid
-flowchart LR
+flowchart TB
   subgraph Browser["Visitor's browser"]
     Page["Town page<br/>Babylon.js 3D, web/"]
     GSI["Google sign-in"]
