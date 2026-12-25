@@ -4,7 +4,7 @@ A small town in your browser where AI agents help run the shops. Walk into Annac
 counter or on WhatsApp, and watch **Vetri**, the shop's AI order agent, read the order, check stock, make the bill
 and send it to be packed and delivered. The people of the town (Annachi, Raja, Mani, Selvam) are AI too.
 
-**Live:** [sivaramsv.com/projects/vetriverse](https://sivaramsv.com/projects/vetriverse/). Anyone can watch from
+**Live:** [vetriverse.sivaramsv.com](https://vetriverse.sivaramsv.com/). Anyone can watch from
 above; sign in with Google to walk in and talk. Vetri itself is its own project:
 [vetri-grocery-agent](https://github.com/SivaRamSV/vetri-grocery-agent).
 
@@ -13,51 +13,35 @@ The town and everyone in it are made up. No real places, shops or people.
 ## Architecture
 
 ```mermaid
-flowchart LR
-  subgraph Browser["Visitor's browser"]
-    Page["Town page<br/>Babylon.js 3D, web/"]
-    GSI["Google sign-in"]
-  end
+flowchart TB
+  V["Visitor's browser<br/>3D town page, GitHub Pages from this repo"]
+  G["Google sign-in"]
+  B["Town brain on Cloud Run<br/>sign-in check, door, limits"]
+  P["The town's people<br/>Annachi, guide, Raja, Mani, Selvam"]
+  S["Shop life<br/>WhatsApp, packing, delivery, lorry"]
+  VA["Vetri agent<br/>reads orders, checks stock, bills"]
+  UI["Vetri's real screens<br/>shown on the tablets"]
+  DB[("Shop database")]
+  AI["Gemini on Vertex AI"]
+  K["Spend switch<br/>budget, Pub/Sub, function"]
 
-  subgraph Pages["GitHub Pages: sivaramsv.com"]
-    Static["projects/vetriverse<br/>HTML, JS, models"]
-  end
-
-  subgraph Run["Google Cloud Run: one service, one instance"]
-    Brain["Town brain<br/>brain/server.py"]
-    Door["Door: 30 visitors,<br/>30 minutes, waiting line"]
-    Gate["Gate: per-person and<br/>daily message limits"]
-    People["Annachi, guide, staff,<br/>staff minds"]
-    Life["Shop life: WhatsApp,<br/>packing, delivery, lorry"]
-    Vetri["Vetri agent<br/>vetri package"]
-    Screens["Vetri's real screens<br/>FastAPI and React"]
-    DB[("Shop database<br/>SQLite")]
-  end
-
-  Gemini["Vertex AI: Gemini"]
-  Logs["Cloud Logging:<br/>visit lines, 30 days"]
-  Guard["Spend switch<br/>budget, Pub/Sub, function"]
-
-  Static --> Page
-  Page -- "sign in" --> GSI
-  Page -- "token on every request" --> Brain
-  Page -- "tablets, iframe" --> Screens
-  Brain --> Door & Gate
-  Gate --> People
-  People --> Gemini
-  Brain --> Life
-  Life --> Vetri
-  Vetri --> Gemini
-  Vetri --> DB
-  Life --> DB
-  Screens --> DB
-  Brain -- "who visited" --> Logs
-  Guard -- "TOWN_CLOSED at the limit" --> Brain
+  V -- "sign in" --> G
+  V -- "messages with the sign-in token" --> B
+  V -. "tablets" .-> UI
+  B --> P
+  B --> S
+  S --> VA
+  P --> AI
+  VA --> AI
+  VA --> DB
+  S --> DB
+  UI --> DB
+  K -- "closes it at the monthly limit" --> B
 ```
 
 | Part | Where | What it does |
 |---|---|---|
-| `web/` | GitHub Pages | The 3D town: walking, the scooter, the guided tour, chat, your own WhatsApp phone, the tablets, the map, god view. Text only, no voice. |
+| `web/` | GitHub Pages (this repo) | The 3D town: walking, the scooter, the guided tour, chat, your own WhatsApp phone, the tablets, the map, god view. Text only, no voice. |
 | `brain/server.py` | Cloud Run | The only door to the AI. It checks the Google sign-in token, the page it came from, the limits and who is inside, then passes the message on. |
 | `brain/door.py` | Cloud Run | 30 visitors at a time, 30 minutes each, and a waiting line. People in the line watch from above. |
 | `brain/annachi.py` | Cloud Run | Annachi at his counter: finds what you ask for in the shop's real stock and writes your bill. |
@@ -225,7 +209,7 @@ Copy `deploy/settings.example` to `deploy/settings.local` and fill it in. That f
 | Script | What it does |
 |---|---|
 | `deploy/deploy-brain.sh` | Builds the brain with Vetri inside and puts it on Cloud Run. |
-| `deploy/publish-site.sh` | Copies `web/` into the website repo, pointed at the hosted brain. |
+| `deploy/make-repo.sh` | Copies the code here and checks it for secrets; pushing it rebuilds the town at vetriverse.sivaramsv.com (`.github/workflows/pages.yml`). |
 | `deploy/spend-guard.sh` | Sets up the monthly budget and the switch that closes the town at the limit. |
 | `deploy/who-visited.sh` | Shows who visited, how often and for how long. |
 

@@ -4,7 +4,7 @@ A small town in your browser where AI agents help run the shops. Walk into Annac
 counter or on WhatsApp, and watch **Vetri**, the shop's AI order agent, read the order, check stock, make the bill
 and send it to be packed and delivered. The people of the town (Annachi, Raja, Mani, Selvam) are AI too.
 
-**Live:** [sivaramsv.com/projects/vetriverse](https://sivaramsv.com/projects/vetriverse/). Anyone can watch from
+**Live:** [vetriverse.sivaramsv.com](https://vetriverse.sivaramsv.com/). Anyone can watch from
 above; sign in with Google to walk in and talk. Vetri itself is its own project:
 [vetri-grocery-agent](https://github.com/SivaRamSV/vetri-grocery-agent).
 
@@ -14,7 +14,7 @@ The town and everyone in it are made up. No real places, shops or people.
 
 ```mermaid
 flowchart TB
-  V["Visitor's browser<br/>3D town page from GitHub Pages"]
+  V["Visitor's browser<br/>3D town page, GitHub Pages from this repo"]
   G["Google sign-in"]
   B["Town brain on Cloud Run<br/>sign-in check, door, limits"]
   P["The town's people<br/>Annachi, guide, Raja, Mani, Selvam"]
@@ -41,7 +41,7 @@ flowchart TB
 
 | Part | Where | What it does |
 |---|---|---|
-| `web/` | GitHub Pages | The 3D town: walking, the scooter, the guided tour, chat, your own WhatsApp phone, the tablets, the map, god view. Text only, no voice. |
+| `web/` | GitHub Pages (this repo) | The 3D town: walking, the scooter, the guided tour, chat, your own WhatsApp phone, the tablets, the map, god view. Text only, no voice. |
 | `brain/server.py` | Cloud Run | The only door to the AI. It checks the Google sign-in token, the page it came from, the limits and who is inside, then passes the message on. |
 | `brain/door.py` | Cloud Run | 30 visitors at a time, 30 minutes each, and a waiting line. People in the line watch from above. |
 | `brain/annachi.py` | Cloud Run | Annachi at his counter: finds what you ask for in the shop's real stock and writes your bill. |
@@ -209,7 +209,7 @@ Copy `deploy/settings.example` to `deploy/settings.local` and fill it in. That f
 | Script | What it does |
 |---|---|
 | `deploy/deploy-brain.sh` | Builds the brain with Vetri inside and puts it on Cloud Run. |
-| `deploy/publish-site.sh` | Copies `web/` into the website repo, pointed at the hosted brain. |
+| `deploy/make-repo.sh` | Copies the code here and checks it for secrets; pushing it rebuilds the town at vetriverse.sivaramsv.com (`.github/workflows/pages.yml`). |
 | `deploy/spend-guard.sh` | Sets up the monthly budget and the switch that closes the town at the limit. |
 | `deploy/who-visited.sh` | Shows who visited, how often and for how long. |
 

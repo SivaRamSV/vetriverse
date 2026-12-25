@@ -1,0 +1,39 @@
+# Builds the town page from web/ and serves it with GitHub Pages at the address in CNAME.
+# The brain's address and the Google sign-in client id are public values: they are in every visitor's page anyway.
+name: Publish the town
+on:
+  push:
+    branches: [main]
+    paths: ['web/**', 'deploy/pages/**', 'deploy/vetriverse-cover.jpg']
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency: { group: pages, cancel-in-progress: true }
+env:
+  BRAIN_URL: __BRAIN_URL__
+  GOOGLE_CLIENT_ID: __GOOGLE_CLIENT_ID__
+  ADDRESS: __ADDRESS__
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the page
+        run: |
+          mkdir _site
+          rsync -a --exclude 'serve.py' --exclude '*.command' web/ _site/
+          sed -i "s|http://127.0.0.1:8765 http://127.0.0.1:8766|$BRAIN_URL|g" _site/index.html
+          grep -q "$BRAIN_URL" _site/index.html || { echo "The page rules no longer name the local brain; update this step"; exit 1; }
+          printf "window.TOWN_BRAIN = '%s';\nwindow.TOWN_GOOGLE_CLIENT_ID = '%s';\n" "$BRAIN_URL" "$GOOGLE_CLIENT_ID" > _site/js/config.js
+          cp deploy/vetriverse-cover.jpg _site/cover.jpg
+          echo "$ADDRESS" > _site/CNAME
+      - uses: actions/upload-pages-artifact@v3
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment: { name: github-pages, url: '${{ steps.d.outputs.page_url }}' }
+    steps:
+      - id: d
+        uses: actions/deploy-pages@v4
