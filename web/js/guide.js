@@ -152,6 +152,7 @@
         $('guide').classList.add('show'); return;
       }
       const s = steps[i], go = () => { a.tablet(null); this.showOrder(i + 1); };
+      if (i === 0 && T.preloadTablet) T.preloadTablet('annachi');   // so it is ready by the time the tour shows it
       if (i === 0 || this.shotAt !== s.at) { a.goSpot(s.at); a.film(s.at); }
       this.shotAt = s.at;
       if (s.lorry) a.lorry();

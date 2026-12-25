@@ -75,6 +75,8 @@
   #tabClose { position: absolute; right: 30px; top: 22px; z-index: 3; background: #ffc93c; color: #2b2118; border: 2px solid #2b2118; border-radius: 10px; padding: 5px 12px; font: 700 14px Poppins, sans-serif; cursor: pointer; }
   #tabView.app { width: min(1180px, 96vw); height: min(780px, 90vh); padding: 0; background: #fff4e0; overflow: hidden; }
   #tabView.app #tabBody, #tabView.app iframe { width: 100%; height: 100%; border: 0; display: block; }
+  #tabFrames { display: none; position: relative; width: 100%; height: 100%; }
+  #tabLoading { position: absolute; inset: 0; display: none; place-items: center; font: 600 16px Poppins, sans-serif; color: #2b2118; background: #fff4e0; }
   #tabView.app #tabClose { position: absolute; right: 10px; top: 10px; z-index: 2; }
   @media (max-width: 700px) { #start > div { padding: 24px 20px; } #start h1 { font-size: 26px; } #start p { font-size: 15px; } }
   @media (max-height: 499px) and (orientation: landscape) {   /* a phone held sideways: everything fits without scrolling */
@@ -135,6 +137,7 @@
   #turn { margin: 0 0 8px; font-weight: 600; } #turn:empty { display: none; } #turn.yours { background: #1f6f3a; color: #fff; padding: 8px 10px; border-radius: 8px; }
   #timeLeft { left: 16px; top: 66px; background: rgb(28 24 20 / .85); color: #fff; border-radius: 10px; padding: 6px 12px; font: 600 14px Poppins, sans-serif; font-variant-numeric: tabular-nums; }
   #timeLeft.soon { background: #b3261e; }
+  #leave { left: 16px; top: 104px; background: #fffaf0; color: #2b2118; border: 2px solid #2b2118; border-radius: 10px; padding: 4px 12px; font: 600 13px Poppins, sans-serif; cursor: pointer; }
   #enter, #join { min-height: 44px; padding: 0 16px; font: 700 14px Poppins, sans-serif; background: #ffcf56; color: #2b2118; border: 2px solid #2b2118; border-radius: 10px; cursor: pointer; }
   #watchBar small { display: block; margin-top: 8px; }
   @media (max-width: 700px) {   /* phones: the watching panel takes the bottom, so no round map there, and only the two latest lines */
@@ -154,7 +157,7 @@
   #acts button { min-height: 52px; padding: 8px 20px; border-radius: 14px; border: 3px solid #2b2118; background: #ffc93c; color: #2b2118; font: 700 16px Poppins, sans-serif; white-space: nowrap; }
   #act2 { background: #fffdf6 !important; }
   body.touch #title small, body.touch #stats { display: none; }
-  #touchBar { left: 16px; top: 108px; flex-direction: column; gap: 8px; z-index: 20; }
+  #touchBar { left: 16px; top: 146px; flex-direction: column; gap: 8px; z-index: 20; }
   #touchBar button { min-height: 44px; min-width: 96px; padding: 6px 12px; border-radius: 12px; border: 2px solid rgb(255 255 255 / .5); background: rgb(20 16 12 / .6); color: #fff; font: 600 14px Poppins, sans-serif; }
   #touchBar button[hidden] { display: none; }
   body.t-on #touchBar { display: flex; } body.t-walk #acts { display: flex; }
@@ -206,8 +209,9 @@
 <div id="bubbles"></div>
 <div id="godHint" class="panel" style="display:none;left:50%;top:16px;transform:translateX(-50%);background:rgb(31 111 120 / .92);color:#fff;border-radius:12px;padding:8px 16px;font:600 14px Poppins,sans-serif;z-index:20">God view · click a dot to see their thoughts · drag to turn · scroll to zoom · G or zoom in to go back to your person</div>
 <div id="timeLeft" class="panel" role="timer" style="display:none"></div>
+<button id="leave" class="panel" type="button" style="display:none">Leave town</button>
 <div id="watchBar" class="panel" style="display:none"><b>Watching from above</b><ul id="news" aria-live="polite">Waiting for news from the shop…</ul><p id="turn" role="status"></p><div class="signin-slot" id="watchSignin"></div><button id="enter" type="button">Walk into the town</button><button id="join" type="button" style="display:none">Wait in line</button><small>Click a dot to see what that person is thinking. Click empty ground to go back up. Drag to turn, scroll to zoom.</small></div>
-<div id="tabView" class="panel"><button id="tabClose" type="button">Close ✕</button><div id="tabBody"></div></div>
+<div id="tabView" class="panel"><button id="tabClose" type="button">Close ✕</button><div id="tabBody"></div><div id="tabFrames"><div id="tabLoading" role="status">Opening the tablet…</div></div></div>
 <div id="phone" class="panel"><div id="phoneIn">
   <div id="phoneTop"><div><b>Annachi Kadai</b><small>WhatsApp · answered by Vetri</small></div><button id="phoneClose" type="button" aria-label="Put the phone away">✕</button></div>
   <div id="phoneLog"></div>
@@ -243,21 +247,21 @@
 <script src="https://cdn.jsdelivr.net/npm/babylonjs-loaders@8.56.2/babylonjs.loaders.min.js" integrity="sha384-u+jmBF3Ig/827G8UT4kF+dDbuY0uXakBSGip6BUjiZ7IHqxA44vGxcpx76wGLI3f" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/babylonjs-materials@8.56.2/babylonjs.materials.min.js" integrity="sha384-rD90w1yCBa4kbBbtmWbsHQo6S9Fpmzt+m0jkgW4yLAjpJqKYcrYpuaU37RUr8Izd" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/@babylonjs/havok@1.3.14/lib/umd/HavokPhysics_umd.js" integrity="sha384-URPaRJYB3EqNRY2UQ8885EEn+EyR0u1XN3INF3VuTgsyAMyWywz8baP41udSMyHc" crossorigin="anonymous"></script>
-<script src="js/errors.js?v=20261226021934"></script>
-<script src="js/config.js?v=20261226021934"></script>
-<script src="js/auth.js?v=20261226021934"></script>
-<script src="js/kit.js?v=20261226021934"></script>
-<script src="js/touch.js?v=20261226021934"></script>
-<script src="js/terrain.js?v=20261226021934"></script>
-<script src="js/town.js?v=20261226021934"></script>
-<script src="js/people.js?v=20261226021934"></script>
-<script src="js/traffic.js?v=20261226021934"></script>
-<script src="js/interior.js?v=20261226021934"></script>
-<script src="js/talk.js?v=20261226021934"></script>
-<script src="js/guide.js?v=20261226021934"></script>
-<script src="js/map.js?v=20261226021934"></script>
-<script src="js/thoughts.js?v=20261226021934"></script>
-<script src="js/main.js?v=20261226021934"></script>
-<script src="js/start.js?v=20261226021934"></script>
+<script src="js/errors.js?v=20261226022610"></script>
+<script src="js/config.js?v=20261226022610"></script>
+<script src="js/auth.js?v=20261226022610"></script>
+<script src="js/kit.js?v=20261226022610"></script>
+<script src="js/touch.js?v=20261226022610"></script>
+<script src="js/terrain.js?v=20261226022610"></script>
+<script src="js/town.js?v=20261226022610"></script>
+<script src="js/people.js?v=20261226022610"></script>
+<script src="js/traffic.js?v=20261226022610"></script>
+<script src="js/interior.js?v=20261226022610"></script>
+<script src="js/talk.js?v=20261226022610"></script>
+<script src="js/guide.js?v=20261226022610"></script>
+<script src="js/map.js?v=20261226022610"></script>
+<script src="js/thoughts.js?v=20261226022610"></script>
+<script src="js/main.js?v=20261226022610"></script>
+<script src="js/start.js?v=20261226022610"></script>
 </body>
 </html>

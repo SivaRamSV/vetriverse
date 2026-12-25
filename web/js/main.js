@@ -5,7 +5,7 @@
   const mobile = /Android|iPhone|iPad|Mobi/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && innerWidth < 1000) || T.isTouch;
   T.light = mobile;   // phones and tablets get a lighter town: see 'keeping phones cool' below
   const HAVOK_WASM = 'https://cdn.jsdelivr.net/npm/@babylonjs/havok@1.3.14/lib/esm/HavokPhysics.wasm';
-  const STEPS = 8; let step = 0;   // the loading screen: one step per status line until the town is built
+  const STEPS = 9; let step = 0;   // the loading screen: one step per status line until the town is built
   const status = t => {
     $('go').textContent = t; $('loadStep').textContent = t;
     $('loadBar').style.width = Math.min(100, Math.round(++step / STEPS * 100)) + '%';
@@ -552,6 +552,10 @@
     let mapFailed = false;
     map.update(built.spawn, Math.atan2(built.spawnDir.x, built.spawnDir.z));   // draw it once straight away
     let playing = false;
+    // the people's skin and clothes are pictures (~4 MB) that keep loading after the shapes: wait for them, so nobody shows up
+    // black on a slow phone, but never more than 25 seconds
+    status('Dressing the people…');
+    await Promise.race([new Promise(r => BABYLON.Texture.WhenAllReady(Object.values(people.texs || {}), r)), new Promise(r => setTimeout(r, 25000))]);
     $('go').disabled = false; status('Walk into the town');
     document.body.classList.remove('loading');   // the town is built: now the welcome box, with your sign-in
     try { const saved = localStorage.getItem('town.look'); const el = saved && document.querySelector(`input[name=look][value=${saved}]`); if (el) el.checked = true; } catch (e) {}
@@ -594,23 +598,24 @@
       if (d && playing && !watching) { if (d.ok) until = Date.now() + d.seconds_left * 1000; else { if (d.closed) room = { ...(room || {}), open: false, closed: true }; sendUp(); } }
     }
     function tickVisit() {
-      if (!playing || watching || !until) { $('timeLeft').style.display = 'none'; return; }
+      if (!playing || watching || !until) { $('timeLeft').style.display = $('leave').style.display = 'none'; return; }
       const s = Math.max(0, Math.ceil((until - Date.now()) / 1000));
-      $('timeLeft').style.display = 'block'; $('timeLeft').className = s <= 120 ? 'panel soon' : 'panel';
+      $('timeLeft').style.display = $('leave').style.display = 'block'; $('timeLeft').className = s <= 120 ? 'panel soon' : 'panel';
       $('timeLeft').textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} left in town`;
       if (s === 0) return sendUp();
       if (Date.now() - checkAt > 30000) { checkAt = Date.now(); checkIn(); }
     }
     setInterval(tickVisit, 500);
-    function sendUp() {   // the visit is over: close everything and go back to watching from above
+    $('leave').onclick = () => { if (playing && !watching && until) sendUp(true); };   // leave before the time is up
+    function sendUp(early) {   // the visit is over: close everything and go back to watching from above
       until = 0; talkTo.leave();
       if (talkTo.isOpen) talkTo.close(); if (phoneOpen) togglePhone(false); if (tabOpen) closeTab(); guide.tour = null; guide.close();
       if (riding) toggleRide(); if (eyeView) setEyeView(false);
       if (indoors) { indoors = false; camera.upperRadiusLimit = 60; camera.upperBetaLimit = 1.5; }
       moveTo(built.spawn.clone(), Math.atan2(built.spawnDir.x, built.spawnDir.z), false);
       for (const k in keys) keys[k] = false;
-      $('keys').style.display = $('mapkeys').style.display = 'none'; $('timeLeft').style.display = 'none';
-      timeUp = Date.now(); setTimeout(() => { room = null; watch(); }, 700);
+      $('keys').style.display = $('mapkeys').style.display = 'none'; $('timeLeft').style.display = $('leave').style.display = 'none';
+      if (!early) timeUp = Date.now(); setTimeout(() => { room = null; watch(); }, 700);
     }
     addEventListener('pagehide', () => { if (playing && !watching && until) talkTo.leave(); });
     startPanel(); lookAtDoor();
@@ -710,22 +715,38 @@
     const esc = t => String(t ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
     // Vetri's real screens from Episode 1 run next to the brain. When they're up, a tablet opens the real app.
     const SCREENS = window.TOWN_BRAIN || 'http://127.0.0.1:8766', ROUTE = { annachi: '/owner', raja: '/packing', delivery: '/delivery' };
-    let screensUp = false, tabFrame = false, screensAt = 0;
+    let screensUp = false, tabFrame = false, screensAt = -Infinity;   // -Infinity: the first check always runs
     function checkScreens() {
       if (performance.now() - screensAt < 8000) return; screensAt = performance.now();
       fetch(SCREENS + '/healthz', { mode: 'no-cors', cache: 'no-store' }).then(() => { screensUp = true; }, () => { screensUp = false; });
     }
     checkScreens();
+    // each tablet's app is loaded once and then kept (hidden when closed), so opening it again is instant
+    const frames = {};
+    function frameFor(key, url) {
+      let f = frames[key];
+      if (f && f.dataset.url === url) return f;
+      if (f) f.remove();
+      f = frames[key] = document.createElement('iframe');
+      f.title = TAB_NAMES[key]; f.dataset.url = url; f.src = url; f.style.display = 'none';
+      f.onload = () => { f.dataset.ready = '1'; if (tabOpen === key) $('tabLoading').style.display = 'none'; };
+      $('tabFrames').appendChild(f);
+      return f;
+    }
     function showTab(key) {
       const appUrl = key === 'godown' ? (lastViews ? (window.TOWN_BRAIN || 'http://127.0.0.1:8765') + '/godown' : null) : (screensUp ? SCREENS + ROUTE[key] : null);
       if (appUrl) {
         tabOpen = key; tabFrame = true;
         $('tabView').classList.add('app');
-        $('tabBody').innerHTML = `<iframe title="${esc(TAB_NAMES[key])}" src="${appUrl}"></iframe>`;
+        $('tabBody').style.display = 'none'; $('tabFrames').style.display = 'block';
+        const f = frameFor(key, appUrl);
+        for (const [k, g] of Object.entries(frames)) g.style.display = k === key ? 'block' : 'none';
+        $('tabLoading').style.display = f.dataset.ready ? 'none' : 'grid';
         $('tabView').style.display = 'block';
         return;
       }
       tabFrame = false; $('tabView').classList.remove('app');
+      $('tabBody').style.display = ''; $('tabFrames').style.display = 'none';
       tabOpen = key;
       const v = lastViews, body = $('tabBody');
       let h = `<h2>${esc(TAB_NAMES[key])}</h2>`;
@@ -763,6 +784,8 @@
       $('tabView').style.display = 'block';
     }
     function closeTab() { tabOpen = null; tabFrame = false; $('tabBody').innerHTML = ''; $('tabView').style.display = 'none'; canvas.focus(); }
+    // the tour opens Annachi's tablet a few steps in: start loading it now, out of sight
+    T.preloadTablet = key => { if (screensUp && ROUTE[key]) frameFor(key, SCREENS + ROUTE[key]); };
     $('tabClose').onclick = closeTab;
     const nearestTablet = r => {
       let best = null, bd = r;
