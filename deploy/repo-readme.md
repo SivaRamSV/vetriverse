@@ -1,8 +1,12 @@
 # Vetriverse
 
-A small town in your browser where AI agents help run the shops. Walk into Annachi's grocery shop, order at the
-counter or on WhatsApp, and watch **Vetri**, the shop's AI order agent, read the order, check stock, make the bill
-and send it to be packed and delivered. The people of the town (Annachi, Raja, Mani, Selvam) are AI too.
+A virtual town in your browser where AI agents run the businesses. It's where I host the agents I demo on
+[YouTube](https://www.youtube.com/@imsivaramsv/videos), so anyone can walk in, try them and get a glimpse of how
+this could work in real life. The town keeps growing as new agents move in.
+
+**In town today:** Annachi's grocery shop, run with **Vetri**, an AI order agent. Order at the counter or on
+WhatsApp and watch Vetri read the order, check stock, make the bill and send it to be packed and delivered. The
+shop's people (Annachi, Raja, Mani, Selvam) are AI too.
 
 **Live:** [vetriverse.sivaramsv.com](https://vetriverse.sivaramsv.com/). Anyone can watch from
 above; sign in with Google to walk in and talk. Vetri itself is its own project:

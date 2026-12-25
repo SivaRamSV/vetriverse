@@ -26,7 +26,7 @@ say "2/3  Checking nothing secret or personal is in it (the files and every past
 cd "$REPO"
 PATTERN='GOCSPX-|AIza[0-9A-Za-z_-]{20}|-----BEGIN [A-Z ]*PRIVATE KEY|"private_key"|client_secret|[A-Za-z0-9._%+-]+@(gmail|live|outlook|yahoo)\.com|[0-9A-F]{6}-[0-9A-F]{6}-[0-9A-F]{6}'
 BAD=$(grep -rIlE "$PATTERN" --exclude-dir=.git --exclude=make-repo.sh . || true)   # this script holds the pattern itself
-OLD=$(git log -p --all 2>/dev/null | grep -v "^[+-]PATTERN=" | grep -cE "$PATTERN" || true); [ "${OLD:-0}" = 0 ] || BAD="$BAD (and $OLD lines in past commits)"
+OLD=$(git log -p --all 2>/dev/null | grep -v "^[-+ ]PATTERN=" | grep -cE "$PATTERN" || true); [ "${OLD:-0}" = 0 ] || BAD="$BAD (and $OLD lines in past commits)"
 KEYV=$(gcloud secrets versions access latest --secret=town-access-key --project="$PROJECT" 2>/dev/null || true)
 [ -n "$KEYV" ] && BAD="$BAD $(grep -rIl --exclude-dir=.git "$KEYV" . || true)"
 if [ -n "$(echo $BAD | tr -d ' ')" ]; then echo "Stopped: these files look like they hold a secret: $BAD"; exit 1; fi
