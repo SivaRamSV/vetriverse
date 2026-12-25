@@ -5,7 +5,11 @@
   const mobile = /Android|iPhone|iPad|Mobi/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && innerWidth < 1000) || T.isTouch;
   T.light = mobile;   // phones and tablets get a lighter town: see 'keeping phones cool' below
   const HAVOK_WASM = 'https://cdn.jsdelivr.net/npm/@babylonjs/havok@1.3.14/lib/esm/HavokPhysics.wasm';
-  const status = t => { $('go').textContent = t; };
+  const STEPS = 8; let step = 0;   // the loading screen: one step per status line until the town is built
+  const status = t => {
+    $('go').textContent = t; $('loadStep').textContent = t;
+    $('loadBar').style.width = Math.min(100, Math.round(++step / STEPS * 100)) + '%';
+  };
 
   async function makeEngine(canvas) {   // phones use WebGL: with the lighter settings they get, the sea's reflection breaks the whole picture on WebGPU
     let ok = false;
@@ -549,6 +553,7 @@
     map.update(built.spawn, Math.atan2(built.spawnDir.x, built.spawnDir.z));   // draw it once straight away
     let playing = false;
     $('go').disabled = false; status('Walk into the town');
+    document.body.classList.remove('loading');   // the town is built: now the welcome box, with your sign-in
     try { const saved = localStorage.getItem('town.look'); const el = saved && document.querySelector(`input[name=look][value=${saved}]`); if (el) el.checked = true; } catch (e) {}
     const mayEnter = () => !(T.auth && T.auth.enabled) || T.auth.valid();   // walking in needs a signed-in Google account (where sign-in is set up)
     function startPanel() {

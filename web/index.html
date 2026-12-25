@@ -105,6 +105,13 @@
   #phoneRow button { flex: none; min-height: 44px; background: #075e54; color: #fff; border: 0; border-radius: 20px; padding: 0 14px; font: 700 14px Poppins, sans-serif; cursor: pointer; }
   #brainState { font-size: 11px; color: #8a7a66; margin-top: 6px; }
   #say { left: 50%; bottom: 90px; transform: translateX(-50%); background: #fffdf6; border: 3px solid #2b2118; border-radius: 14px; padding: 10px 16px; max-width: 520px; display: none; }
+  body.loading #start { display: none !important; }
+  #loading { position: fixed; inset: 0; z-index: 70; display: none; place-items: center; background: rgb(20 30 40 / .55); }
+  body.loading #loading { display: grid; }
+  #loading > div { background: #fffdf6; border: 3px solid #2b2118; border-radius: 16px; padding: 24px 30px; width: min(360px, calc(100% - 32px)); box-sizing: border-box; text-align: center; font-family: Poppins, sans-serif; }
+  #loading h1 { margin: 0 0 6px; font-size: 28px; } #loading p { margin: 0 0 14px; }
+  .loadbar { height: 10px; border: 2px solid #2b2118; border-radius: 99px; overflow: hidden; background: #f3ead6; }
+  .loadbar i { display: block; height: 100%; width: 5%; background: #ffc93c; }
   #start { inset: 0; display: grid; place-items: center; background: rgb(20 30 40 / .35); }
   .who { flex: 1; min-height: 44px; display: flex; align-items: center; justify-content: center; gap: 8px; border: 2px solid #2b2118; border-radius: 10px; font-weight: 700; cursor: pointer; box-sizing: border-box; } .who:has(input:checked) { background: #ffc93c; } .who:has(input:focus-visible) { outline: 3px solid #1d4f91; }
   #start > div { background: #fffdf6; border: 3px solid #2b2118; border-radius: 16px; padding: 26px 30px; max-width: 440px; }
@@ -169,7 +176,7 @@
   .bubble.thought { max-width: 270px; width: max-content; font-size: 14px; z-index: 21; }
 </style>
 </head>
-<body>
+<body class="loading">
 <canvas id="c"></canvas>
 <div id="title" class="panel">Vetriverse<small>A town where AI agents run the businesses</small></div>
 <div id="stats" class="panel">Starting…</div>
@@ -213,6 +220,11 @@
   <div id="chatRow"><input id="chatInput" placeholder="Type here, in Tamil or English" autocomplete="off"><button id="chatSend" type="button">Send</button></div>
   <div id="brainState"></div>
 </div>
+<div id="loading" role="status" aria-live="polite"><div>
+  <h1>Vetriverse</h1>
+  <p id="loadStep">Starting the engine…</p>
+  <div class="loadbar"><i id="loadBar"></i></div>
+</div></div>
 <div id="start" class="panel"><div>
   <h1>Welcome to Vetriverse</h1>
   <p>A made-up town where AI agents run the businesses, and new ones keep moving in. Walk in, and Vetri will show you around. Each visit is up to 30 minutes.</p>
@@ -230,21 +242,21 @@
 <script src="https://cdn.jsdelivr.net/npm/babylonjs-loaders@8.56.2/babylonjs.loaders.min.js" integrity="sha384-u+jmBF3Ig/827G8UT4kF+dDbuY0uXakBSGip6BUjiZ7IHqxA44vGxcpx76wGLI3f" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/babylonjs-materials@8.56.2/babylonjs.materials.min.js" integrity="sha384-rD90w1yCBa4kbBbtmWbsHQo6S9Fpmzt+m0jkgW4yLAjpJqKYcrYpuaU37RUr8Izd" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/@babylonjs/havok@1.3.14/lib/umd/HavokPhysics_umd.js" integrity="sha384-URPaRJYB3EqNRY2UQ8885EEn+EyR0u1XN3INF3VuTgsyAMyWywz8baP41udSMyHc" crossorigin="anonymous"></script>
-<script src="js/errors.js?v=20261226014225"></script>
-<script src="js/config.js?v=20261226014225"></script>
-<script src="js/auth.js?v=20261226014225"></script>
-<script src="js/kit.js?v=20261226014225"></script>
-<script src="js/touch.js?v=20261226014225"></script>
-<script src="js/terrain.js?v=20261226014225"></script>
-<script src="js/town.js?v=20261226014225"></script>
-<script src="js/people.js?v=20261226014225"></script>
-<script src="js/traffic.js?v=20261226014225"></script>
-<script src="js/interior.js?v=20261226014225"></script>
-<script src="js/talk.js?v=20261226014225"></script>
-<script src="js/guide.js?v=20261226014225"></script>
-<script src="js/map.js?v=20261226014225"></script>
-<script src="js/thoughts.js?v=20261226014225"></script>
-<script src="js/main.js?v=20261226014225"></script>
-<script src="js/start.js?v=20261226014225"></script>
+<script src="js/errors.js?v=20261226014538"></script>
+<script src="js/config.js?v=20261226014538"></script>
+<script src="js/auth.js?v=20261226014538"></script>
+<script src="js/kit.js?v=20261226014538"></script>
+<script src="js/touch.js?v=20261226014538"></script>
+<script src="js/terrain.js?v=20261226014538"></script>
+<script src="js/town.js?v=20261226014538"></script>
+<script src="js/people.js?v=20261226014538"></script>
+<script src="js/traffic.js?v=20261226014538"></script>
+<script src="js/interior.js?v=20261226014538"></script>
+<script src="js/talk.js?v=20261226014538"></script>
+<script src="js/guide.js?v=20261226014538"></script>
+<script src="js/map.js?v=20261226014538"></script>
+<script src="js/thoughts.js?v=20261226014538"></script>
+<script src="js/main.js?v=20261226014538"></script>
+<script src="js/start.js?v=20261226014538"></script>
 </body>
 </html>
