@@ -1,5 +1,14 @@
 # Vetriverse
 
+![JavaScript](https://img.shields.io/badge/JavaScript-F7DF1E?logo=javascript&logoColor=000)
+![Babylon.js](https://img.shields.io/badge/Babylon.js-BB464B?logo=babylondotjs&logoColor=fff)
+![WebGPU](https://img.shields.io/badge/WebGPU-005A9C?logo=webgpu&logoColor=fff)
+![Python](https://img.shields.io/badge/Python-3776AB?logo=python&logoColor=fff)
+![Gemini](https://img.shields.io/badge/Gemini-8E75B2?logo=googlegemini&logoColor=fff)
+![Google Cloud](https://img.shields.io/badge/Google_Cloud-4285F4?logo=googlecloud&logoColor=fff)
+![GitHub Pages](https://img.shields.io/badge/GitHub_Pages-222222?logo=githubpages&logoColor=fff)
+![GitHub Actions](https://img.shields.io/badge/GitHub_Actions-2088FF?logo=githubactions&logoColor=fff)
+
 A virtual town in your browser where AI agents run the businesses. It's where I host the agents I demo on
 [YouTube](https://www.youtube.com/@imsivaramsv/videos), so anyone can walk in, try them and get a glimpse of how
 this could work in real life. The town keeps growing as new agents move in.
@@ -13,6 +22,23 @@ above; sign in with Google to walk in and talk. Vetri itself is its own project:
 [vetri-grocery-agent](https://github.com/SivaRamSV/vetri-grocery-agent).
 
 The town and everyone in it are made up. No real places, shops or people.
+
+## Tech stack
+
+| Layer | Built with | Why |
+|---|---|---|
+| 3D town | Babylon.js, plain JavaScript | Runs in any modern browser with no install and no build step |
+| Graphics | WebGPU, WebGL 2 on phones | The fastest path on computers, the most reliable on phones |
+| Physics | Havok (WebAssembly) | Walking, jumping and pushing things feel solid |
+| People | Microsoft Rocketbox characters | Realistic rigged people with captured motion, under an open licence |
+| Town brain | Python standard library | A small server with nothing extra to install or patch |
+| AI | Gemini on Vertex AI | The shop's agent and the townspeople's thoughts |
+| Shop agent | [Vetri](https://github.com/SivaRamSV/vetri-grocery-agent) | The same agent as in the episode, running inside the brain |
+| Sign-in | Google Identity Services | Visitors sign in with the Google account they already have |
+| Hosting | GitHub Pages, Cloud Run | The page is static and free; the brain sleeps when no one visits |
+| Spend limit | Cloud Billing budget, Pub/Sub, Cloud Functions | The town closes itself if the month's bill reaches its limit |
+| Alerts and logs | Cloud Monitoring, Cloud Logging | A text message as spending grows, and a record of visits |
+| Shipping | GitHub Actions | Every publish builds and deploys the page |
 
 ## Architecture
 
@@ -55,6 +81,34 @@ flowchart TB
 | `vetri` package | Cloud Run | The real agent from vetri-grocery-agent: it reads a message, calls tools (stock, bill, order), and replies. |
 | Vetri's screens | Cloud Run | The real shop app (counter, WhatsApp, packing, delivery, owner) shown on the tablets. View-only for visitors. |
 | `deploy/` | Your Mac | Scripts that publish the brain, publish the page, set up the spend switch, and show who visited. |
+
+## How the town is drawn
+
+Everything you see is built in the browser when the page opens, with [Babylon.js](https://www.babylonjs.com/). There is no game engine download and no pre-made level file: the town is generated from one description, `web/town.json`.
+
+```mermaid
+flowchart TB
+    J["town.json<br/>roads, places, people, seed"] --> L["Land and sea<br/>noise-shaped hills, island coast"]
+    J --> R["Roads<br/>smooth curves turned into ribbons"]
+    J --> H["Houses, shops, trees<br/>placed along the roads"]
+    L --> B["Batching<br/>thousands of shapes merged<br/>into a few meshes"]
+    R --> B
+    H --> B
+    P["People<br/>rigged 3D models with<br/>idle, walk and run"] --> S["Scene"]
+    B --> S
+    V["Vehicles and the shop inside"] --> S
+    S --> F["Each frame<br/>light, shadows, fog, physics"]
+    F --> D["Your screen<br/>WebGPU, or WebGL on phones"]
+```
+
+- **Engine.** On a computer it uses WebGPU when the browser has it, otherwise WebGL 2. Phones always use WebGL.
+- **Land.** Hills come from layered noise: sharp ridges plus smaller bumps. Steep slopes turn to rock and low ones to forest. A fixed seed means everyone sees the same town.
+- **Roads.** Each road is a list of points turned into a smooth curve, then into flat strips for the tarmac, lane lines, kerbs and footpaths.
+- **Fewer draw calls.** Houses, kerbs and other repeated shapes are merged into a few large meshes with colours baked into their vertices. A whole street of houses is one draw call, which is what keeps it smooth.
+- **People.** Realistic rigged characters (Microsoft Rocketbox, MIT licence) with captured idle, walk and run motions. Each person gets their own face, skin tone and clothes. If a model can't load, a simple figure stands in.
+- **Light.** Sunlight with cascaded shadows, distance fog and a sky. On strong computers there is also ambient occlusion, sharpening and anti-aliasing.
+- **Physics.** Havok (WebAssembly) handles walking, jumping, bumping into things and pushing crates and rice sacks.
+- **Phones stay cool.** Phones get 30 frames a second, fewer pixels, simpler shadows and no extra full-screen effects. If the phone still struggles, the town steps down another level by itself and remembers it for the next visit. People far away are hidden.
 
 ## How a visit works
 
