@@ -1,4 +1,4 @@
-"""Vetri World is a made-up town. It may feel like home, the way Vice City feels like Miami, but it is no real place.
+"""Vetriverse is a made-up town. It may feel like home, the way Vice City feels like Miami, but it is no real place.
 The Episode 1 app (the vetri package) was written with real place names: here they are swapped for invented ones,
 in what the AI is told, in the sample shop and in a shop database made earlier. Import this before anything else."""
 import re
@@ -6,7 +6,7 @@ import re
 from vetri import agent, api, history, models, sample_data
 
 NAMES = {
-    "Nagercoil, Tamil Nadu": "Vetri World", "Nagercoil": "Vetri World", "Vadasery": "Thendralpet", "Kottar": "Kadalvaasal",
+    "Nagercoil, Tamil Nadu": "Vetriverse", "Nagercoil": "Vetriverse", "Vadasery": "Thendralpet", "Kottar": "Kadalvaasal",
     "Ramanputhur": "Nilavoor", "Vetturnimadam": "Mayilthope", "Parvathipuram": "Pavizhapuram",
     "Meenakshipuram": "Semparuthi", "Kamarajar Street": "Pavazhamalli Street",
     "Aavin": "Nila", "Lifebuoy": "Thulir", "Dettol": "Neem", "Colgate": "Muthu toothpaste", "dettol": "neem", "colgate": "muthu toothpaste",   # brands
@@ -14,7 +14,7 @@ NAMES = {
 _REAL = re.compile("|".join(map(re.escape, NAMES)))   # longer names come first
 FICTION = """
 
-About this place: Vetri World is a made-up town in a made-up land. Never say it is, or is in or near, any real town, \
+About this place: Vetriverse is a made-up town in a made-up land. Never say it is, or is in or near, any real town, \
 district, state or country, and never name real places as nearby. If someone asks where it is or whether it is a real \
 place they know, say it is an imaginary town, only inspired by southern coastal life."""
 

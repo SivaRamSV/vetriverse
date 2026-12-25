@@ -326,8 +326,8 @@
       d.box(2 * half + 1.2, 1.6, 1, 0, 6.8, 0, C('#1f7a4d'));
       d.box(2 * half + 1.6, 0.25, 1.1, 0, 7.7, 0, C('#e9f2ea'));
       finish(b, 'gate');
-      signAt(['நம்ம ஊர் · VETRI WORLD'], 2 * half + 0.6, 1.2, '#1f7a4d', ['#ffffff'], f, 0, 6.8, -0.52, [0.5]);
-      signAt(['நம்ம ஊர் · VETRI WORLD'], 2 * half + 0.6, 1.2, '#1f7a4d', ['#ffffff'], f, 0, 6.8, 0.52, [0.5], true);
+      signAt(['நம்ம ஊர் · VETRIVERSE'], 2 * half + 0.6, 1.2, '#1f7a4d', ['#ffffff'], f, 0, 6.8, -0.52, [0.5]);
+      signAt(['நம்ம ஊர் · VETRIVERSE'], 2 * half + 0.6, 1.2, '#1f7a4d', ['#ffffff'], f, 0, 6.8, 0.52, [0.5], true);
       const p = road.point(g.road, d0); footprints.push([p.x, p.z, half + 2]);
     }
 

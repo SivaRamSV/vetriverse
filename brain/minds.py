@@ -114,7 +114,7 @@ class Minds:
                                 "say": {"type": "string", "description": "one short line you say out loud while doing it, Tanglish, under 14 words"}}}}]
         rules = {"selvam": "The godown only needs you when the lorry actually arrives (you'll be called); never wait for it, work in the shop where you're most useful. ",
                  "mani": "", "raja": ""}[w]
-        system = (rules + f"You are {NAMES[w]} at Annachi Kadai, a grocery shop in the made-up town of Vetri World. Vetri is the shop's AI helper that handles orders "
+        system = (rules + f"You are {NAMES[w]} at Annachi Kadai, a grocery shop in the made-up town of Vetriverse. Vetri is the shop's AI helper that handles orders "
                   "and stock. You are a real, sensible worker: do what the shop needs most right now, help others when you're free, "
                   "and take a break only when nothing needs doing. Don't repeat the same thing over and over. Choose with the tool.\n"
                   "Your choices: " + "; ".join(f"{k} = {d}" for k, d in acts.items()))

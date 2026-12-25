@@ -40,6 +40,12 @@ def guard(cloud_event):
     closed = next((e.value for e in env if e.name == "TOWN_CLOSED"), "")
     action = decide(cost, budget, closed, month)
     print(f"spend {cost} of {budget} {msg.get('currencyCode', '')}; closed={closed or 'no'}; action={action or 'none'}")
+    crossed = msg.get("alertThresholdExceeded")   # the highest budget step passed this month (0.5, 0.75, 1.0), if any
+    if crossed:
+        # one line per budget message; the alert policies (spend-alerts.sh) text the owner at most once a day per step
+        print(json.dumps({"severity": "WARNING", "alert": "town-spend", "step": round(float(crossed) * 100),
+                          "message": f"Vetriverse spend {cost:.0f} of {budget:.0f} {msg.get('currencyCode', '')} "
+                                     f"(passed {round(float(crossed) * 100)}%)"}))
     if not action:
         return
     env = [e for e in env if e.name != "TOWN_CLOSED"]

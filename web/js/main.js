@@ -581,7 +581,7 @@
       $('enter').style.display = !full && mayEnter() ? '' : 'none'; $('join').style.display = full && !waiting && !closed ? '' : 'none';
       const ask = !full && !mayEnter(); $('watchSignin').style.display = ask ? '' : 'none';
       if (ask && !$('watchSignin').childElementCount) T.auth.render($('watchSignin'));
-      if (yourTurn && justOpened) try { document.title = 'Your turn! · Vetri World'; } catch (e) {}
+      if (yourTurn && justOpened) try { document.title = 'Your turn! · Vetriverse'; } catch (e) {}
     }
     function joinLine() { waiting = true; if (!watching) watch(); lookAtDoor(); }
     async function checkIn() {   // every 30 seconds while inside: keeps your place, and says how long you have left
@@ -635,7 +635,7 @@
       if (!mayEnter()) return startPanel();
       $('go').disabled = true; const d = await talkTo.enter(); $('go').disabled = false;   // no answer means the brain is off: you can still walk around, but nobody can talk
       if (d && !d.ok) { room = { ...d, shown: true }; return startPanel(); }
-      until = d ? Date.now() + d.seconds_left * 1000 : 0; checkAt = Date.now(); waiting = false; document.title = 'Vetri World';
+      until = d ? Date.now() + d.seconds_left * 1000 : 0; checkAt = Date.now(); waiting = false; document.title = 'Vetriverse';
       let look = 'man'; try { look = document.querySelector('input[name=look]:checked').value; localStorage.setItem('town.look', look); } catch (e) {} restyle(look);
       visitor.name = ($('visitorName').value.trim() || 'Visitor').slice(0, 24); $('start').style.display = 'none'; playing = true; canvas.focus(); $('minimap').style.display = 'block'; $('mapkeys').style.display = 'block'; $('keys').style.display = 'flex';
       $('menuhint').onclick = () => guide.toggle(); guide.greet(); };

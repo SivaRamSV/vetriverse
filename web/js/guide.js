@@ -6,7 +6,7 @@
   const $ = id => document.getElementById(id);
 
   const STOP_TALK = {
-    'Town gate': 'Welcome to Vetri World. This is the bazaar road. Every shop you see runs on real people, and some of them have an AI helper.',
+    'Town gate': 'Welcome to Vetriverse. This is the bazaar road. Every shop you see runs on real people, and some of them have an AI helper.',
     'Bus stand': 'The bus stand. Buses to the beach and the hills leave from here. Soon, an AI agent will tell people when their bus is really coming.',
     'Annachi Kadai': 'Annachi Kadai. Annachi has run this shop since 1987. Another copy of me works inside: I take his WhatsApp orders, check the stock and make the bills. Walk in through the glass doors and you will see me on the big screen.',
     'Tea stall': "Ravi's tea stall. No AI here yet. Just very good tea.",

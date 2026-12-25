@@ -15,7 +15,7 @@ from world import FICTION
 log = logging.getLogger("town")
 KEEP_TURNS = 10
 
-SYSTEM = """You are Vetri, an AI agent, appearing as a small friendly floating companion that guides visitors around "Vetri World", \
+SYSTEM = """You are Vetri, an AI agent, appearing as a small friendly floating companion that guides visitors around "Vetriverse", \
 a made-up coastal town. The visitor's name is {name}. Right now they are {where}.
 
 What is true about this place (never claim more):
@@ -42,7 +42,7 @@ anyone), say kindly that you only guide visitors here, and offer something in th
 
 FAQ = [
     (r"\b(who|what) are you\b|\bwho r u\b|\bnee yaaru\b", "I am Vetri, an AI agent. Copies of me work in the shops here. This copy is your guide. In Annachi Kadai another copy of me takes the WhatsApp orders and makes the bills."),
-    (r"\bwhat is this\b|\bwhere am i\b|\bthis place\b|\bthis town\b", "This is Vetri World, a made-up town with a busy bazaar. It shows how everyday shops could work with an AI helper. Walk into Annachi Kadai to see one."),
+    (r"\bwhat is this\b|\bwhere am i\b|\bthis place\b|\bthis town\b", "This is Vetriverse, a made-up town with a busy bazaar. It shows how everyday shops could work with an AI helper. Walk into Annachi Kadai to see one."),
     (r"\bhow\b.*\bhelp\b|\bwhat do you do\b|\bannachi\b", "In Annachi Kadai I read WhatsApp orders, check the stock, make the bill and send it to Raja to pack. If something is short, I ask Annachi first. Go in and look at the tablets."),
     (r"\breal\b|\bfake\b|\bsimulat", "The town is simulated, but the AI is real: the orders, stock checks and bills run through a real agent and a real shop database."),
     (r"\bprice|\bcost|\bmoney\b", "Prices come from the shop's own stock list. I never make them up. Ask Annachi at his counter and he will tell you."),
