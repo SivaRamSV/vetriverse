@@ -14,45 +14,29 @@ The town and everyone in it are made up. No real places, shops or people.
 
 ```mermaid
 flowchart TB
-  subgraph Browser["Visitor's browser"]
-    Page["Town page<br/>Babylon.js 3D, web/"]
-    GSI["Google sign-in"]
-  end
+  V["Visitor's browser<br/>3D town page from GitHub Pages"]
+  G["Google sign-in"]
+  B["Town brain on Cloud Run<br/>sign-in check, door, limits"]
+  P["The town's people<br/>Annachi, guide, Raja, Mani, Selvam"]
+  S["Shop life<br/>WhatsApp, packing, delivery, lorry"]
+  VA["Vetri agent<br/>reads orders, checks stock, bills"]
+  UI["Vetri's real screens<br/>shown on the tablets"]
+  DB[("Shop database")]
+  AI["Gemini on Vertex AI"]
+  K["Spend switch<br/>budget, Pub/Sub, function"]
 
-  subgraph Pages["GitHub Pages: sivaramsv.com"]
-    Static["projects/vetriverse<br/>HTML, JS, models"]
-  end
-
-  subgraph Run["Google Cloud Run: one service, one instance"]
-    Brain["Town brain<br/>brain/server.py"]
-    Door["Door: 30 visitors,<br/>30 minutes, waiting line"]
-    Gate["Gate: per-person and<br/>daily message limits"]
-    People["Annachi, guide, staff,<br/>staff minds"]
-    Life["Shop life: WhatsApp,<br/>packing, delivery, lorry"]
-    Vetri["Vetri agent<br/>vetri package"]
-    Screens["Vetri's real screens<br/>FastAPI and React"]
-    DB[("Shop database<br/>SQLite")]
-  end
-
-  Gemini["Vertex AI: Gemini"]
-  Logs["Cloud Logging:<br/>visit lines, 30 days"]
-  Guard["Spend switch<br/>budget, Pub/Sub, function"]
-
-  Static --> Page
-  Page -- "sign in" --> GSI
-  Page -- "token on every request" --> Brain
-  Page -- "tablets, iframe" --> Screens
-  Brain --> Door & Gate
-  Gate --> People
-  People --> Gemini
-  Brain --> Life
-  Life --> Vetri
-  Vetri --> Gemini
-  Vetri --> DB
-  Life --> DB
-  Screens --> DB
-  Brain -- "who visited" --> Logs
-  Guard -- "TOWN_CLOSED at the limit" --> Brain
+  V -- "sign in" --> G
+  V -- "messages with the sign-in token" --> B
+  V -. "tablets" .-> UI
+  B --> P
+  B --> S
+  S --> VA
+  P --> AI
+  VA --> AI
+  VA --> DB
+  S --> DB
+  UI --> DB
+  K -- "closes it at the monthly limit" --> B
 ```
 
 | Part | Where | What it does |
