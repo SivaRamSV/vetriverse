@@ -306,7 +306,8 @@
       }
       finish(b, 'townThreads');
       out.people.push({ name: p.keeper || '', at: local(f, bx + 0.95, 0.18, bz), faceTo: local(f, 0, 0, bz), look: 'saree' });   // Selvi, at her billing counter
-      out.people.push({ at: local(f, 0.4, 0.18, cz + 0.9), faceTo: local(f, 0.4, 0, 0), look: 'shirt' });   // a salesman
+      out.people.push({ name: 'Kumar', at: local(f, 0.4, 0.18, cz + 0.9), faceTo: local(f, 0.4, 0, 0), look: 'shirt' });   // Kumar, the salesman
+      out.threadsPeople = { selvi: local(f, bx + 0.95, 0, bz), kumar: local(f, 0.4, 0, cz + 0.9) };   // press E near them to talk
       out.threads = local(f, 0, 0, -1.6);
       out.threadsIn = BABYLON.Vector3.TransformNormal(V(0, 0, 1), f).normalize();
       out.threadsInside = local(f, 0, 0, D / 2);

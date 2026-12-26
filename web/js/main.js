@@ -373,9 +373,9 @@
       if (e.code === 'KeyM' && map) map.toggle();
       if (e.code === 'KeyC') setEyeView(!eyeView);
       if (e.code === 'KeyG' && playing) setGod(!god);
-      if (e.code === 'KeyP' && playing) togglePhone();
+      if (e.code === 'KeyP' && playing) togglePhone(!phoneOpen, atThreads() ? 'threads' : undefined);   // at Town Threads, the phone opens on its chat
       if (e.code === 'Escape' && tabOpen) closeTab(); else if (e.code === 'Escape' && map.open) map.toggle();
-      if (e.code === 'KeyT' && playing) { if (tabOpen) closeTab(); else { const k = indoors ? nearestTablet(2.6) : atThreads() ? 'threads' : null; if (k) showTab(k); } }
+      if (e.code === 'KeyT' && playing) { if (tabOpen) closeTab(); else { const k = indoors ? nearestTablet(2.6) : atThreads() ? ({ selvi: 'threadsOwner', kumar: 'threadsStaff' }[threadsPerson()] || 'threads') : null; if (k) showTab(k); } }
       if (e.code === 'Tab' && playing) { guide.toggle(); e.preventDefault(); }
       if (e.code.startsWith('Arrow')) e.preventDefault();
     });
@@ -390,7 +390,7 @@
         if (k) st[st.act ? 'act2' : 'act'] = [k === 'annachi' ? "Annachi's tablet" : k === 'raja' ? 'Packing tablet' : k === 'delivery' ? 'Delivery tablet' : 'Godown tablet', 'KeyT'];
       } else if (riding) st.act = ['Get off', 'KeyF'];
       else if (near(ev.position, 3)) st.act = ['Ride the scooter', 'KeyF'];
-      else if (atThreads()) st.act = ['Town Threads', 'KeyT'];
+      else if (atThreads()) { const who = threadsPerson(); st.act = who ? [`Talk to ${who === 'selvi' ? 'Selvi' : 'Kumar'}`, 'KeyE'] : ['Town Threads', 'KeyT']; }
       return st;
     }, pad, on => { keys.ShiftLeft = on; }, () => { jump = true; });
     if (T.isTouch) $('godHint').textContent = 'God view · tap a dot to see their thoughts · drag to turn · pinch to zoom';
@@ -535,7 +535,12 @@
         if (near(inside.counter, 2.4)) talkTo.open('annachi', `Vaanga ${visitor.name}! Enna venum? Arisi, paruppu, ennai… ellam irukku.`);
         return;
       }
+      const at = threadsPerson();
+      if (at === 'selvi') talkTo.open('selvi', `Vaanga ${visitor.name}! Naan Selvi, indha kadai en kadai. Enna therinjikkanum?`, 'inside Town Threads');
+      else if (at === 'kumar') talkTo.open('kumar', `Vaanga ${visitor.name}! Naan Kumar, salesman. Kelunga!`, 'inside Town Threads');
     }
+    const threadsPerson = () => atThreads() && built.threadsPeople
+      ? Object.keys(built.threadsPeople).find(k => near(built.threadsPeople[k], 3.2)) : null;   // Selvi or Kumar, across their counter from you
 
     const visitor = { id: 'W-' + Array.from(crypto.getRandomValues(new Uint8Array(9)), b => b.toString(36).padStart(2, '0')).join(''), name: 'Visitor' };
     const talkTo = new T.Talk(visitor);
@@ -694,7 +699,7 @@
       },
       threadsSpot: at => { if (!built.threadsSpots) return; const d = (built.threadsFace || {})[at] || built.threadsIn; moveTo(built.threadsSpots[at], Math.atan2(d.x, d.z), false); },   // the Town Threads tour
       threadsTablet: () => showTab('threads'),
-      messageThreads: () => $('tabMessage').onclick(),
+      messageThreads: () => { closeTab(); togglePhone(true, 'threads'); },
       goOutside: () => { if (indoors) goOut(); },
       askGuide: () => talkTo.open('guide', `Welcome ${visitor.name}! Ask me anything about this town, or how I help in its shops.`, indoors ? 'inside Annachi Kadai' : 'on the bazaar road'),
       menuOpened: () => {   // black and white, slow motion, like GTA
@@ -721,7 +726,7 @@
     // ---- the shop's tablets: click one, or stand near it and press T, to see its full view ----
     let lastViews = null, tabOpen = null;
     const TAB_NAMES = { annachi: "Annachi's tablet · Vetri at work", raja: "Raja's packing tablet", delivery: 'Delivery tablet · the bag rack', godown: 'Godown tablet · lorry bill and stock', threads: 'Town Threads · the textile shop',
-      threadsCustomer: "Town Threads' WhatsApp · Vetri answers the customers", threadsStaff: "The salesman's tablet · every piece on the shelves", threadsOwner: "Selvi's tablet · the owner's view" };
+      threadsCustomer: "Town Threads' WhatsApp · Vetri answers the customers", threadsStaff: "Kumar's tablet · the salesman asks Vetri what's in stock", threadsOwner: "Selvi's tablet · the owner's view" };
     const THREADS_SCREEN = { threads: '', threadsCustomer: '#whatsapp', threadsStaff: '#shelves', threadsOwner: '#owner' };   // the guided tour opens each person's own screen
     const esc = t => String(t ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
     // Vetri's real screens from Episode 1 run next to the brain. When they're up, a tablet opens the real app.
@@ -734,6 +739,15 @@
     checkScreens();
     // each tablet's app is loaded once and then kept (hidden when closed), so opening it again is instant
     const frames = {};
+    // the Shop floor screen asks Vetri through this page, which holds the visitor's sign-in (see the shop's app.js)
+    window.addEventListener('message', async e => {
+      const d = e.data || {};
+      const f = Object.entries(frames).find(([k, g]) => k in THREADS_SCREEN && g.contentWindow === e.source);
+      if (!f || typeof d.threadsAsk !== 'string' || typeof d.id !== 'string') return;
+      const answer = await talkTo.askShop(d.threadsAsk.slice(0, 400));
+      if (answer.signIn && T.auth && T.auth.enabled) T.auth.prompt();
+      e.source.postMessage({ id: d.id, threadsAnswer: answer }, new URL(f[1].src).origin);
+    });
     function frameFor(key, url) {
       let f = frames[key];
       if (f && f.dataset.url === url) return f;
@@ -747,7 +761,6 @@
     function showTab(key) {
       const brain = window.TOWN_BRAIN || 'http://127.0.0.1:8765';
       const appUrl = key in THREADS_SCREEN ? brain + '/threads/' + THREADS_SCREEN[key] : key === 'godown' ? (lastViews ? brain + '/godown' : null) : (screensUp ? SCREENS + ROUTE[key] : null);
-      $('tabMessage').style.display = key in THREADS_SCREEN ? '' : 'none';
       if (appUrl) {
         tabOpen = key; tabFrame = true;
         $('tabView').classList.add('app');
@@ -804,7 +817,6 @@
     };
     $('tabClose').onclick = closeTab;
     // Town Threads' screens are for looking; a visitor messages the shop like any customer, and Vetri answers with photos
-    $('tabMessage').onclick = () => { closeTab(); talkTo.open('threads', `Vanakkam ${visitor.name}! Town Threads here. Saree, kurti, dhoti, kurta: what are you looking for, and for which occasion?`); };
     // Town Threads' furniture: real models, loaded once the town is up so they don't slow the start. Each model is loaded
     // once and copied to every spot (instances share the geometry and textures).
     (async () => {
@@ -848,9 +860,41 @@
       if (key && inside.tablets[key] && BABYLON.Vector3.Distance(you.holder.position, inside.tablets[key].at) < 7) showTab(key);
     });
 
-    // ---- your own phone: WhatsApp the shop like a real customer; Vetri answers ----
-    let phoneOpen = false, phoneBusy = false, phoneAt = 0, phoneSeen = -1;
+    // ---- your own phone: WhatsApp Annachi Kadai or Town Threads like a real customer; Vetri answers at both ----
+    let phoneOpen = false, phoneBusy = false, phoneAt = 0, phoneSeen = -1, phoneShop = 'annachi';
+    const threadsChat = [];   // your chat with Town Threads: kept on this page only, so nobody else sees it
+    function drawThreads(note) {
+      const log = $('phoneLog'); log.textContent = '';
+      const add = (cls, text) => { const p = document.createElement('p'); p.className = cls; p.textContent = text; log.appendChild(p); };
+      add('note', 'Message Town Threads like a real customer: "arakku soft silk for a wedding, under 3000?" Vetri checks the shelves and sends photos of real pieces.');
+      add('shop', `Welcome ${visitor.name}! Town Threads here. Saree, kurti, dhoti, kurta: what are you looking for, and for which occasion?`);
+      for (const m of threadsChat) {
+        add(m.from === 'you' ? 'you' : m.from === 'note' ? 'note' : 'shop', m.text);
+        if (m.cards && m.cards.length) {
+          const row = document.createElement('div'); row.className = 'cards';
+          for (const c of m.cards) {
+            const card = document.createElement('div'); card.className = 'card';
+            const img = document.createElement('img'); img.src = talkTo.photo(c.photo); img.alt = c.title || ''; img.loading = 'lazy';
+            const info = document.createElement('div'), b = document.createElement('b'), small = document.createElement('small');
+            b.textContent = c.title || c.id; small.textContent = `₹${Number(c.pays || c.price || 0).toLocaleString('en-IN')} · ${c.id}`;
+            info.append(b, small); card.append(img, info); row.appendChild(card);
+          }
+          log.appendChild(row);
+        }
+      }
+      if (phoneBusy) add('shop typing', 'typing…');
+      if (note) add('note', note);
+      log.scrollTop = 1e6;
+    }
+    function pickShop(shop) {
+      phoneShop = shop; phoneSeen = -1;
+      document.querySelectorAll('#phoneContacts button').forEach(b => b.classList.toggle('on', b.dataset.shop === shop));
+      $('phoneName').textContent = shop === 'threads' ? 'Town Threads' : 'Annachi Kadai';
+      if (shop === 'threads') drawThreads(); else refreshPhone();
+    }
+    document.querySelectorAll('#phoneContacts button').forEach(b => (b.onclick = () => pickShop(b.dataset.shop)));
     function drawPhone(data, note) {
+      if (phoneShop !== 'annachi') return;
       const log = $('phoneLog');
       const msgs = (data && data.messages) || [], busy = (data && data.busy) || '';   // what the shop is really doing for you right now
       const seen = msgs.length + busy;
@@ -868,13 +912,22 @@
       log.scrollTop = 1e6;
     }
     async function refreshPhone() { phoneBusy = true; drawPhone(await talkTo.phoneThread()); phoneBusy = false; }
-    function togglePhone(on = !phoneOpen) {
+    function togglePhone(on = !phoneOpen, shop) {
       phoneOpen = on; $('phone').style.display = on ? 'block' : 'none';
-      if (on) { phoneSeen = -1; refreshPhone(); if (!T.isTouch) setTimeout(() => $('phoneInput').focus(), 0); } else { $('phoneInput').blur(); canvas.focus(); }
+      if (on) { pickShop(shop || phoneShop); if (!T.isTouch) setTimeout(() => $('phoneInput').focus(), 0); } else { $('phoneInput').blur(); canvas.focus(); }
     }
     async function sendPhone() {
       const text = $('phoneInput').value.trim(); if (!text || phoneBusy) return;
       $('phoneInput').value = ''; phoneBusy = true;
+      if (phoneShop === 'threads') {
+        threadsChat.push({ from: 'you', text }); drawThreads();
+        const data = await talkTo.threadsSend(text);
+        phoneBusy = false;
+        threadsChat.push(data ? { from: data.note || data.limited ? 'note' : 'shop', text: data.reply || '…', cards: data.cards || [] }
+          : { from: 'note', text: window.TOWN_BRAIN ? 'No signal right now. Please try again in a few seconds.' : 'No signal: the town brain is not running.' });
+        if (phoneShop === 'threads') drawThreads();
+        return;
+      }
       const data = await talkTo.phoneSend(text);
       phoneBusy = false;
       if (data && data.limited) drawPhone(await talkTo.phoneThread(), data.reply);
@@ -1055,7 +1108,7 @@
       inside.update(dt, you.holder.position, you.holder);
       drawBubbles(); thoughts.update();
       if (!feedBusy && time - feedAt > 2) { feedAt = time; pollFeed(); }
-      if (phoneOpen && !phoneBusy && time - phoneAt > 2) { phoneAt = time; refreshPhone(); }
+      if (phoneOpen && phoneShop === 'annachi' && !phoneBusy && time - phoneAt > 2) { phoneAt = time; refreshPhone(); }
       if (filming) { if (god || eyeView) { const e = eyeView; film(null); if (e) scene.activeCamera = eyes; } else frameShot(); }
       const tourLine = guide.update(dt, you.holder.position, heading, indoors);
       for (const r of rings) r.scaling.setAll(1 + Math.sin(time * 4) * 0.06);
@@ -1102,7 +1155,10 @@
       } else if (BABYLON.Vector3.Distance(you.holder.position, ev.position) < 3) {
         $('where').textContent = T.hint('Your EV scooter · press F to ride');
       } else if (atThreads()) {
-        $('where').textContent = T.hint('Town Threads, the textile shop · press T to look in and message Vetri');
+        const who = threadsPerson();
+        $('where').textContent = T.hint(who === 'selvi' ? "Selvi, the owner · press E to talk to her · T for her tablet"
+          : who === 'kumar' ? 'Kumar, the salesman · press E to talk to him · T for his tablet'
+          : 'Town Threads, the textile shop · press T for its screens · P to message it on your phone');
       } else if (tourLine) {
         $('where').textContent = tourLine;
       } else if (built.counter) {

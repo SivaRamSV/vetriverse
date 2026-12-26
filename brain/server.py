@@ -8,7 +8,7 @@ Endpoints:
     POST /talk {visitor_id, name, text, greeted?} -> {"reply", "did", "bill", "brain"}   (Annachi)
     POST /guide {visitor_id, name, text, where, greeted?} -> {"reply", "brain"}            (Vetri, the guide)
     GET  /vetri?after=ID                -> what's happening in the shop: Vetri, packing, deliveries
-    POST /threads {visitor_id, name, text} -> {"reply", "cards"}   (Vetri at Town Threads, the textile shop)
+    POST /threads {visitor_id, name, text, via} -> {"reply", "cards"}   (Vetri at Town Threads: WhatsApp, or the floor)
     GET  /threads/...                   -> Town Threads' own screens, view-only
 
 It uses only Python's standard library plus the vetri package (pip install -e ../../vetri-grocery-agent).
@@ -326,12 +326,15 @@ def make_handler(annachi: Annachi, life: ShopLife | None = None, guide: Guide | 
             self.end_headers()
             self.wfile.write(data)
 
-        def _threads_chat(self, visitor_id, name, text):
-            """A visitor's WhatsApp message to Town Threads. The shop knows them only as T-<a hash>, never their account."""
+        def _threads_chat(self, visitor_id, name, text, via="whatsapp"):
+            """A visitor's WhatsApp message to Town Threads, or their question as the salesman on the shop floor.
+            The shop knows them only as T-<a hash>, never their account."""
+            if via not in ("whatsapp", "floor"):
+                return self._send(400, {"error": "bad request"})
             refused = gate.shop_check(visitor_id)
             if refused:
                 return self._send(200, {"reply": refused, "cards": [], "limited": True})
-            body = json.dumps({"via": "whatsapp", "customer_id": "T-" + hashlib.sha256(visitor_id.encode()).hexdigest()[:12],
+            body = json.dumps({"via": via, "customer_id": "T-" + hashlib.sha256(visitor_id.encode()).hexdigest()[:12],
                                "name": name, "text": text}).encode()
             req = urllib.request.Request(THREADS_URL + "/api/chat", data=body, method="POST",
                                          headers={"content-type": "application/json", "x-town-key": THREADS_KEY})
@@ -340,7 +343,7 @@ def make_handler(annachi: Annachi, life: ShopLife | None = None, guide: Guide | 
             except Exception as e:
                 log.warning("Town Threads didn't answer (%s)", e)
                 return self._send(200, {"reply": "Town Threads isn't answering right now. Please try again in a minute.", "cards": []})
-            keep = ("id", "title", "pays", "price", "rack", "count", "reason")
+            keep = ("id", "title", "pays", "price", "rack", "count", "free", "reason")
             cards = [{k: c.get(k) for k in keep} | {"photo": "/threads/photos/" + c["photo"]} for c in got.get("cards", [])
                      if re.fullmatch(r"[A-Za-z0-9-]+\.(png|jpg|jpeg|webp)", str(c.get("photo", "")))]
             log.info("Town Threads replied (%d characters)", len(got.get("reply", "")))
@@ -447,7 +450,7 @@ def make_handler(annachi: Annachi, life: ShopLife | None = None, guide: Guide | 
                 return self._send(200, {"reply": refused, "did": [], "brain": "gate", "limited": True})
             log.info("a visitor to %s (%d characters)", self.path[1:], len(text))   # not who they are or what they said
             if self.path == "/threads":
-                return self._threads_chat(visitor_id, name, text)
+                return self._threads_chat(visitor_id, name, text, str(data.get("via") or "whatsapp"))
             if self.path == "/phone":
                 try:
                     return self._send(200, life.phone_send(visitor_id, name, text))

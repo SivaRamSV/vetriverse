@@ -7,7 +7,7 @@
 
   const STOP_TALK = {
     'Town gate': 'Welcome to Vetriverse. This is the bazaar road. Every shop you see runs on real people, and some of them have an AI helper.',
-    'Town Threads': "Town Threads, the textile shop. Selvi runs it, and another copy of me is her newest staff member: I answer the customers' WhatsApp with photos of real sarees from the shelves. Walk in through the glass doors: the salesman's tablet is on the long counter, and Selvi's is on her billing counter.",
+    'Town Threads': "Town Threads, the textile shop. Selvi runs it, and another copy of me is her newest staff member: I answer the customers' WhatsApp with photos of real sarees from the shelves. Walk in through the glass doors and talk to Selvi at her billing counter or Kumar, the salesman, at the long counter. To message the shop, use your phone.",
     'Annachi Kadai': 'Annachi Kadai. Annachi has run this shop since 1987. Another copy of me works inside: I take his WhatsApp orders, check the stock and make the bills. Walk in through the glass doors and you will see me on the big screen.',
     'Tea stall': "Ravi's tea stall. No AI here yet. Just very good tea.",
     'Vegetable market': "The vegetable market. Valli sells here every morning. She is next on the list for an AI helper.",
@@ -103,7 +103,7 @@
           [T.isTouch ? 'Use the circle to walk and turn, drag to look, pinch to zoom' : '↑ walk, ← → turn, Shift run, Space jump', null],
           ['Walk into a yellow circle to go inside', null],
           [T.isTouch ? "At Annachi's counter, tap Talk to order" : "E at Annachi's counter: talk and order", null],
-          [T.isTouch ? "At Town Threads, tap its button, or the salesman's or Selvi's tablet" : 'T at Town Threads: see its screens and message the shop', null],
+          [T.isTouch ? "At Town Threads, tap its button, or the salesman's or Selvi's tablet" : "T at Town Threads: see its screens · E near Selvi or Kumar: talk to them · P: message the shop on your phone", null],
           [T.isTouch ? 'The buttons on the left: your phone, the map, your eyes, god view' : 'C your own eyes, M the map, G god view', null],
           ['Back', () => this.menu('main')],
         ]],
@@ -180,7 +180,7 @@
         { at: 'racks', say: 'Pattu, cotton and soft silk sarees fill the racks. Every piece has a stock number and a photo, and I know its colour by the name shops use, like arakku or mayil kazhuthu.' },
         { at: 'racks', say: 'Say you want a saree for a wedding. You send the shop a WhatsApp message, the way you talk.', chat: [['you', 'Akka, wedding ku arakku pattu venum, 10,000 kulla']] },
         { at: 'racks', tablet: 'threadsCustomer', say: "This is the shop's WhatsApp, live. I search the shelves and answer with photos of real pieces and their prices. If a customer likes one, I keep it aside." },
-        { at: 'counter', tablet: 'threadsStaff', say: "This is the salesman's own tablet: every piece on the shelves, with its photo, price and colour. When a new bundle comes, he photographs the supplier's bill and the sarees, and I add each piece." },
+        { at: 'counter', tablet: 'threadsStaff', say: "This is Kumar the salesman's tablet. While a customer waits, he asks me what we have, and I tell him the price and the shelf. When a new bundle comes, he photographs the supplier's bill and the sarees, and I add each piece." },
         { at: 'billing', say: "This is Selvi's own counter, where customers pay. She owns the shop, and she keeps the bills here." },
         { at: 'billing', tablet: 'threadsOwner', say: "And this is Selvi's tablet: what the AI has cost, what customers asked for that the shop does not have, what is kept aside, and what sold." },
       ];
@@ -188,7 +188,7 @@
       a.tablet(null);
       if (i >= steps.length) {
         this.list('That is how Town Threads works with an AI agent. Do you want to try it?', [
-          ['Message the shop', () => { this.close(); a.messageThreads(); }],
+          ['Message the shop on my phone', () => { this.close(); a.messageThreads(); }],
           ["Look at the shop's screens", () => { this.close(); a.threadsTablet(); }],
           ['Back', () => this.showThreads(steps.length - 1)],
           ['Watch it again', () => this.showThreads(0)],
