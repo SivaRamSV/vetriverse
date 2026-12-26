@@ -49,3 +49,12 @@ def settle(db):
             for column in columns:
                 for real, made_up in NAMES.items():
                     c.run(f"UPDATE {table} SET {column} = replace({column}, ?, ?) WHERE {column} LIKE ?", real, made_up, f"%{real}%")
+
+
+def with_greeting(text, greeted):
+    """What a townsperson hears. The page shows their greeting when a chat opens, so pass it along with the visitor's
+    first words; otherwise they would not know they had already said hello, and would say it again. It is put with the
+    visitor's own words, not as the townsperson's, so a visitor can't use it to put words in anyone's mouth."""
+    if not greeted:
+        return text
+    return f'(When the visitor came up to you, you greeted them: "{greeted}")\n{text}'

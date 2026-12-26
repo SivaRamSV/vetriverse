@@ -9,7 +9,7 @@ import logging
 import re
 import threading
 
-from world import FICTION
+from world import FICTION, with_greeting
 from vetri.shop import Shop
 
 log = logging.getLogger("town")
@@ -97,14 +97,14 @@ class Annachi:
             return v
 
     # ---------- talking ----------
-    def talk(self, visitor_id, name, text):
+    def talk(self, visitor_id, name, text, greeted=""):
         """Returns what Annachi says, what he did, and the visitor's bill so far."""
         v = self.visitor(visitor_id, name)
         with v.lock:
             done = []
             if self.model:
                 try:
-                    reply = self._think(v, text, done)
+                    reply = self._think(v, with_greeting(text, greeted), done)
                     # the visitor is done (or Annachi says he sent it) but the bill never actually went to Vetri: send it now
                     said_sent = re.search(r"vetri", reply, re.I) and re.search(r"anupp|அனுப்ப|sent|bill pott|பில் போட", reply, re.I)
                     if v.bill and not any("Sent the bill" in d for d in done) and (DONE.search(text) or said_sent):

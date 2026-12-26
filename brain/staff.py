@@ -9,7 +9,7 @@ from __future__ import annotations
 import logging
 import threading
 
-from world import FICTION
+from world import FICTION, with_greeting
 
 log = logging.getLogger("town")
 KEEP_TURNS = 10
@@ -95,7 +95,7 @@ class Staff:
             return f"unloading the wholesale lorry: done {', '.join(L['done']) or 'nothing yet'}; still to carry: {', '.join(L['left']) or 'nothing'}."
         return "tidying the godown; the next lorry comes in a few minutes."
 
-    def talk(self, who, visitor_id, name, text):
+    def talk(self, who, visitor_id, name, text, greeted=""):
         if who not in PEOPLE:
             return {"reply": "…", "brain": "none"}
         key = f"{who}:{visitor_id}"
@@ -103,7 +103,7 @@ class Staff:
             contents = self.history.setdefault(key, [])
         if self.model:
             try:
-                contents.append({"role": "user", "parts": [{"text": text}]})
+                contents.append({"role": "user", "parts": [{"text": with_greeting(text, greeted)}]})
                 system = PEOPLE[who][1] + COMMON.format(name=name, now=self._now(who))
                 answer = self.model.generate(system, contents)
                 contents.append({"role": "model", "parts": answer.parts})

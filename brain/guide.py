@@ -10,7 +10,7 @@ import logging
 import re
 import threading
 
-from world import FICTION
+from world import FICTION, with_greeting
 
 log = logging.getLogger("town")
 KEEP_TURNS = 10
@@ -56,12 +56,12 @@ class Guide:
         self.history: dict[str, list] = {}
         self._lock = threading.Lock()
 
-    def talk(self, visitor_id, name, text, where="on the bazaar road"):
+    def talk(self, visitor_id, name, text, where="on the bazaar road", greeted=""):
         with self._lock:
             contents = self.history.setdefault(visitor_id, [])
         if self.model:
             try:
-                contents.append({"role": "user", "parts": [{"text": text}]})
+                contents.append({"role": "user", "parts": [{"text": with_greeting(text, greeted)}]})
                 answer = self.model.generate(SYSTEM.format(name=name, where=where), contents)
                 contents.append({"role": "model", "parts": answer.parts})
                 del contents[:-KEEP_TURNS * 2]

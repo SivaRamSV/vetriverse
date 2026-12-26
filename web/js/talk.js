@@ -53,6 +53,7 @@
 
     open(who, greeting, where) {
       this.who = who; this.where = where || '';
+      this.greeted = greeting;     // sent with the first message, so they remember having said it
       const P = T.Talk.PEOPLE[who];
       $('chatTitle').textContent = P.title;
       $('chatHint').textContent = P.hint;
@@ -84,7 +85,7 @@
       try {
         const r = await fetch(BRAIN + P.path, {
           method: 'POST', headers: headers(),
-          body: JSON.stringify({ visitor_id: this.visitor.id, name: this.visitor.name, text, where: this.where, who: this.who }),
+          body: JSON.stringify({ visitor_id: this.visitor.id, name: this.visitor.name, text, where: this.where, who: this.who, greeted: this.greeted || '' }),
         });
         if (r.status === 401 || r.status === 403) {   // not signed in, or a private test: say so, and offer Google sign-in
           const info = await r.json().catch(() => ({}));
@@ -101,6 +102,7 @@
         }
         if (!r.ok) throw new Error('brain said ' + r.status);
         const data = await r.json();
+        this.greeted = '';
         doneThinking();
         for (const d of data.did || []) this.line('·', d, 'note');
         if (data.bill && data.bill.lines && data.bill.lines.length) this.lastBill = data.bill;

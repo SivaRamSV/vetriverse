@@ -5,8 +5,8 @@
 
 Endpoints:
     GET  /health                        -> {"ok": true, "brain": "gemini-3.8-flash"}
-    POST /talk {visitor_id, name, text} -> {"reply", "did", "bill", "brain"}   (Annachi)
-    POST /guide {visitor_id, name, text, where} -> {"reply", "brain"}            (Vetri, the guide)
+    POST /talk {visitor_id, name, text, greeted?} -> {"reply", "did", "bill", "brain"}   (Annachi)
+    POST /guide {visitor_id, name, text, where, greeted?} -> {"reply", "brain"}            (Vetri, the guide)
     GET  /vetri?after=ID                -> what's happening in the shop: Vetri, packing, deliveries
 
 It uses only Python's standard library plus the vetri package (pip install -e ../../vetri-grocery-agent).
@@ -339,6 +339,7 @@ def make_handler(annachi: Annachi, life: ShopLife | None = None, guide: Guide | 
                 visitor_id = str(data["visitor_id"])[:20]
                 name = re.sub(r"[^\w .'-]", "", str(data.get("name", "")))[:30].strip() or "Visitor"
                 text = "-" if at_the_door else str(data["text"]).strip()[:500]
+                greeted = str(data.get("greeted", "")).strip()[:200]   # the greeting the page showed when the chat opened
             except (ValueError, KeyError, TypeError):
                 return self._send(400, {"error": "send visitor_id, name and text"})
             if not text:
@@ -380,16 +381,16 @@ def make_handler(annachi: Annachi, life: ShopLife | None = None, guide: Guide | 
                     return self._send(200, {**life.phone_thread(visitor_id), "note": str(e) if isinstance(e, ShopError) else "The message didn't go through. Please try again."})
             if self.path == "/staff":
                 who = str(data.get("who", "")).lower()
-                answer = staff.talk(who, visitor_id, name, text)
+                answer = staff.talk(who, visitor_id, name, text, greeted)
                 voice.remember(answer["reply"])
                 voice.prepare(who, answer["reply"])
                 log.info("%s replied (%d characters)", who, len(answer["reply"]))
                 return self._send(200, answer)
             if self.path == "/guide":
                 where = re.sub(r"[^\w .,'-]", "", str(data.get("where", "")))[:80] or "on the bazaar road"
-                answer = guide.talk(visitor_id, name, text, where)
+                answer = guide.talk(visitor_id, name, text, where, greeted)
             else:
-                answer = annachi.talk(visitor_id, name, text)
+                answer = annachi.talk(visitor_id, name, text, greeted)
             log.info("replied (%d characters)", len(answer["reply"]))
             voice.remember(answer.get("reply", ""))
             if self.path != "/guide": voice.prepare("annachi", answer.get("reply", ""))   # Vetri chats in text; no voice for it
