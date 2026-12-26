@@ -271,7 +271,8 @@
       d.box(0.36, 0.1, 0.28, bx + 0.1, 1.05, bz - 0.55, C('#3a3a3a'));                           // the cash drawer
       d.box(0.1, 0.28, 0.1, bx, 1.14, bz, C('#3a3a3a'));
       d.box(0.04, 0.36, 0.52, bx - 0.02, 1.43, bz, C('#161616'), 0, 0, 0.3);
-      d.box(0.01, 0.3, 0.46, bx - 0.045, 1.43, bz, C('#3d6f93'), 0, 0, 0.3);                      // the screen, facing the shop
+      d.box(0.01, 0.3, 0.46, bx - 0.045, 1.43, bz, C('#bfe3ff'), 0, 0, 0.3);                      // the screen, lit, facing the shop
+      for (const [y, w] of [[1.5, 0.36], [1.44, 0.3], [1.38, 0.34]]) d.box(0.012, 0.03, w, bx - 0.05, y, bz, C('#7a2232'), 0, 0, 0.3);   // lines of the owner's view
       {
         const hit = BABYLON.MeshBuilder.CreateBox('threadsOwnerTablet', { width: 0.6, height: 0.8, depth: 0.9 }, scene), at = T.decompose(M(bx, 1.35, bz).multiply(f));
         hit.position = at.p; hit.rotationQuaternion = at.q; hit.visibility = 0; hit.metadata = { threadsTablet: 'threadsOwner' }; hit.freezeWorldMatrix();
