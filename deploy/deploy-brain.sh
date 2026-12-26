@@ -1,5 +1,5 @@
 #!/bin/bash
-# Puts the town's brain on Google Cloud Run. Run it from Terminal:  ./deploy/deploy-brain.sh
+# Puts the town's brain on Google Cloud Run. Run it from Terminal:  ./deploy/deploy-brain.sh   (after deploy-threads.sh)
 # Safe to run again: each step checks what's already there. No keys are created or stored anywhere:
 # the brain runs as its own Google service account, allowed to use Vertex AI (Gemini) and Text-to-Speech.
 set -euo pipefail
@@ -7,6 +7,7 @@ cd "$(dirname "$0")"
 [ -f settings.local ] || cp settings.example settings.local
 grep -q '^GOOGLE_CLIENT_ID=' settings.local || grep -E '^(GOOGLE_CLIENT_ID|ALLOWED_EMAILS|MAX_PER_PERSON)=' settings.example >> settings.local   # new settings
 source settings.local
+THREADS_URL=${THREADS_URL:-}   # set by deploy-threads.sh; empty: the brain runs without Town Threads
 TOWN="$(cd .. && pwd)"; VETRI="$(cd "$TOWN/.." && pwd)/vetri-grocery-agent"
 [ -d "$VETRI/src/vetri" ] || { echo "Can't find Vetri at $VETRI"; exit 1; }
 SA="town-brain@$PROJECT.iam.gserviceaccount.com"
@@ -60,9 +61,9 @@ except Exception: print("")' || true)
 say "6/7  Building and starting it on Cloud Run (takes a few minutes the first time)"
 gcloud run deploy "$SERVICE" --source="$BUILD" --region="$REGION" --project="$PROJECT" \
   --service-account="$SA" --allow-unauthenticated \
-  --min-instances=0 --max-instances=1 --cpu=1 --memory=1Gi --timeout=60 --concurrency=40 \
-  --set-env-vars="^@^TOWN_ORIGINS=$SITE@TOWN_PAGE_ORIGINS=$SITE@TOWN_DAILY_LIMIT=$DAILY_LIMIT@TOWN_MAX_VISITORS=$MAX_VISITORS@TOWN_MAX_MESSAGES=${MAX_PER_PERSON:-25}@TOWN_GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID:-}@TOWN_ALLOWED_EMAILS=${ALLOWED_EMAILS:-}${CLOSED:+@TOWN_CLOSED=$CLOSED}" \
-  --set-secrets="TOWN_ACCESS_KEY=town-access-key:latest" --quiet
+  --min-instances=0 --max-instances=1 --cpu=1 --memory=1Gi --timeout=120 --concurrency=40 \
+  --set-env-vars="^@^TOWN_ORIGINS=$SITE@TOWN_PAGE_ORIGINS=$SITE@TOWN_DAILY_LIMIT=$DAILY_LIMIT@TOWN_MAX_VISITORS=$MAX_VISITORS@TOWN_MAX_MESSAGES=${MAX_PER_PERSON:-25}@TOWN_GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID:-}@TOWN_ALLOWED_EMAILS=${ALLOWED_EMAILS:-}${CLOSED:+@TOWN_CLOSED=$CLOSED}${THREADS_URL:+@TOWN_THREADS_URL=$THREADS_URL}" \
+  --set-secrets="TOWN_ACCESS_KEY=town-access-key:latest${THREADS_URL:+,TOWN_THREADS_KEY=town-threads-key:latest}" --quiet
 URL=$(gcloud run services describe "$SERVICE" --region="$REGION" --project="$PROJECT" --format='value(status.url)')
 sed -i '' "s|^BRAIN_URL=.*|BRAIN_URL=$URL|" settings.local
 rm -rf "$BUILD"

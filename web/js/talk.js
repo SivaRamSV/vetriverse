@@ -14,6 +14,8 @@
     guide: { name: 'Vetri', title: 'வெற்றி · Vetri, your guide', path: '/guide', hint: 'Ask anything: what is this place? how do you help Annachi? is this real?' },
     raja: { name: 'Raja', title: 'ராஜா · Raja, packing', path: '/staff', hint: 'Ask Raja about his work: "Vetri unga velaiku eppadi help pannudhu?"' },
     mani: { name: 'Mani', title: 'மணி · Mani, deliveries', path: '/staff', hint: 'Ask Mani about deliveries and how Vetri helps him.' },
+    threads: { name: 'Vetri', title: 'Town Threads · WhatsApp, answered by Vetri', path: '/threads',
+      hint: 'Write like a customer: "arakku soft silk for a wedding, under 3000?" Vetri checks the real stock and sends photos.' },
     selvam: { name: 'Selvam', title: 'செல்வம் · Selvam, the godown', path: '/staff', hint: 'Ask Selvam about the stock, the lorry, and how Vetri helps him.' },
   };
   T.Talk = class {
@@ -108,6 +110,7 @@
         if (data.bill && data.bill.lines && data.bill.lines.length) this.lastBill = data.bill;
         if ((data.did || []).some(d => /Sent the bill/.test(d))) { window.dispatchEvent(new CustomEvent('vetri-bill', { detail: this.lastBill || null })); this.lastBill = null; }
         this.line(P.name, data.reply || '…');
+        if (data.cards && data.cards.length) this.cards(data.cards);
         if (this.onReply) this.onReply(this.who, data.reply || '');
         if (data.bill) this.bill(data.bill);
         $('brainState').textContent = 'Brain: ' + (data.brain || '?');
@@ -118,6 +121,18 @@
             : "(I can't think right now: the town's brain isn't running on this computer. Double-click brain/start-brain.command in the our-town folder, then try again.)", 'note');
       }
       this.busy = false; $('chatSend').disabled = false; if (!T.isTouch) $('chatInput').focus();
+    }
+    cards(list) {   // the pieces Vetri chose at Town Threads, with their photos
+      const row = document.createElement('div'); row.className = 'cards';
+      for (const c of list) {
+        const card = document.createElement('div'); card.className = 'card';
+        const img = document.createElement('img'); img.src = BRAIN + c.photo; img.alt = c.title || ''; img.loading = 'lazy';
+        const info = document.createElement('div'), b = document.createElement('b'), small = document.createElement('small');
+        b.textContent = c.title || c.id;
+        small.textContent = `₹${Number(c.pays || c.price || 0).toLocaleString('en-IN')} · ${c.id}`;
+        info.append(b, small); card.append(img, info); row.appendChild(card);
+      }
+      $('chatLog').appendChild(row); $('chatLog').scrollTop = 1e6;
     }
     bill(b) {
       const el = $('chatBill');

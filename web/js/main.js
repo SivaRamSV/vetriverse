@@ -375,7 +375,7 @@
       if (e.code === 'KeyG' && playing) setGod(!god);
       if (e.code === 'KeyP' && playing) togglePhone();
       if (e.code === 'Escape' && tabOpen) closeTab(); else if (e.code === 'Escape' && map.open) map.toggle();
-      if (e.code === 'KeyT' && playing) { if (tabOpen) closeTab(); else { const k = nearestTablet(2.6); if (k) showTab(k); } }
+      if (e.code === 'KeyT' && playing) { if (tabOpen) closeTab(); else { const k = indoors ? nearestTablet(2.6) : atThreads() ? 'threads' : null; if (k) showTab(k); } }
       if (e.code === 'Tab' && playing) { guide.toggle(); e.preventDefault(); }
       if (e.code.startsWith('Arrow')) e.preventDefault();
     });
@@ -390,6 +390,7 @@
         if (k) st[st.act ? 'act2' : 'act'] = [k === 'annachi' ? "Annachi's tablet" : k === 'raja' ? 'Packing tablet' : k === 'delivery' ? 'Delivery tablet' : 'Godown tablet', 'KeyT'];
       } else if (riding) st.act = ['Get off', 'KeyF'];
       else if (near(ev.position, 3)) st.act = ['Ride the scooter', 'KeyF'];
+      else if (atThreads()) st.act = ['Town Threads', 'KeyT'];
       return st;
     }, pad, on => { keys.ShiftLeft = on; }, () => { jump = true; });
     if (T.isTouch) $('godHint').textContent = 'God view · tap a dot to see their thoughts · drag to turn · pinch to zoom';
@@ -686,8 +687,13 @@
       phone: () => togglePhone(true),
       counter: () => { guide.actions.goSpot('counter'); setTimeout(talk, 1200); },
       goInsideShop: () => { if (!indoors) goIn(); },
+      goToThreads: () => {   // out in front of Town Threads, facing it, then look in
+        if (!built.threads) return;
+        moveTo(built.threads, Math.atan2(built.threadsIn.x, built.threadsIn.z), false);
+        setTimeout(() => showTab('threads'), 700);
+      },
       goOutside: () => { if (indoors) goOut(); },
-      askGuide: () => talkTo.open('guide', `Vanakkam ${visitor.name}! Ask me anything about this town, or how I help Annachi.`, indoors ? 'inside Annachi Kadai' : 'on the bazaar road'),
+      askGuide: () => talkTo.open('guide', `Welcome ${visitor.name}! Ask me anything about this town, or how I help in its shops.`, indoors ? 'inside Annachi Kadai' : 'on the bazaar road'),
       menuOpened: () => {   // black and white, slow motion, like GTA
         if (!menuBW) { menuBW = new BABYLON.BlackAndWhitePostProcess('menuBW', 1.0, scene.activeCamera); menuBW.degree = 0.9; }
         slow = 0.15; scene.animationTimeScale = 0.15; $('vignette').style.opacity = 1;
@@ -711,7 +717,7 @@
 
     // ---- the shop's tablets: click one, or stand near it and press T, to see its full view ----
     let lastViews = null, tabOpen = null;
-    const TAB_NAMES = { annachi: "Annachi's tablet · Vetri at work", raja: "Raja's packing tablet", delivery: 'Delivery tablet · the bag rack', godown: 'Godown tablet · lorry bill and stock' };
+    const TAB_NAMES = { annachi: "Annachi's tablet · Vetri at work", raja: "Raja's packing tablet", delivery: 'Delivery tablet · the bag rack', godown: 'Godown tablet · lorry bill and stock', threads: 'Town Threads · the textile shop' };
     const esc = t => String(t ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
     // Vetri's real screens from Episode 1 run next to the brain. When they're up, a tablet opens the real app.
     const SCREENS = window.TOWN_BRAIN || 'http://127.0.0.1:8766', ROUTE = { annachi: '/owner', raja: '/packing', delivery: '/delivery' };
@@ -734,7 +740,9 @@
       return f;
     }
     function showTab(key) {
-      const appUrl = key === 'godown' ? (lastViews ? (window.TOWN_BRAIN || 'http://127.0.0.1:8765') + '/godown' : null) : (screensUp ? SCREENS + ROUTE[key] : null);
+      const brain = window.TOWN_BRAIN || 'http://127.0.0.1:8765';
+      const appUrl = key === 'threads' ? brain + '/threads/' : key === 'godown' ? (lastViews ? brain + '/godown' : null) : (screensUp ? SCREENS + ROUTE[key] : null);
+      $('tabMessage').style.display = key === 'threads' ? '' : 'none';
       if (appUrl) {
         tabOpen = key; tabFrame = true;
         $('tabView').classList.add('app');
@@ -787,6 +795,27 @@
     // the tour opens Annachi's tablet a few steps in: start loading it now, out of sight
     T.preloadTablet = key => { if (screensUp && ROUTE[key]) frameFor(key, SCREENS + ROUTE[key]); };
     $('tabClose').onclick = closeTab;
+    // Town Threads' screens are for looking; a visitor messages the shop like any customer, and Vetri answers with photos
+    $('tabMessage').onclick = () => { closeTab(); talkTo.open('threads', `Vanakkam ${visitor.name}! Town Threads here. Saree, kurti, dhoti, kurta: what are you looking for, and for which occasion?`); };
+    // Town Threads' furniture: real models, loaded once the town is up so they don't slow the start. Each model is loaded
+    // once and copied to every spot (instances share the geometry and textures).
+    (async () => {
+      const byFile = {};
+      for (const p of built.threadsProps || []) (byFile[p.file] = byFile[p.file] || []).push(p.at);
+      for (const [file, spots] of Object.entries(byFile)) {
+        try {
+          const c = await BABYLON.SceneLoader.LoadAssetContainerAsync(`models/threads/${file}/`, `${file}_1k.gltf`, scene);
+          for (const at of spots) {
+            const { s, q, p } = T.decompose(at), holder = new BABYLON.TransformNode('threads_' + file, scene);
+            holder.position = p; holder.rotationQuaternion = q; holder.scaling = s;
+            const made = c.instantiateModelsToScene(n => n, false);
+            for (const r of made.rootNodes) r.parent = holder;
+            holder.getChildMeshes().forEach(m => { m.isPickable = false; m.receiveShadows = false; m.freezeWorldMatrix(); });
+          }
+        } catch (e) { console.warn('Town Threads furniture missing:', file, e); }
+      }
+    })();
+    const atThreads = () => !indoors && !riding && !!built.threads && (near(built.threads, 4.5) || near(built.threadsInside, 6.5));   // out front, or anywhere inside
     const nearestTablet = r => {
       let best = null, bd = r;
       for (const [k, t] of Object.entries(inside.tablets)) { const d = BABYLON.Vector3.Distance(you.holder.position, t.at); if (d < bd) { bd = d; best = k; } }
@@ -806,6 +835,7 @@
     scene.onPointerObservable.add(pi => {
       if (pi.type !== BABYLON.PointerEventTypes.POINTERTAP || !playing || watching) return;
       const m = pi.pickInfo && pi.pickInfo.pickedMesh; let key = m && m.metadata && m.metadata.tablet;
+      if (m && m.metadata && m.metadata.threadsTablet && atThreads()) return showTab('threads');   // Town Threads' counter tablet
       if (!key && T.isTouch && indoors && !(m && m.metadata && m.metadata.guide)) key = tabletUnder(pi.event);
       if (key && inside.tablets[key] && BABYLON.Vector3.Distance(you.holder.position, inside.tablets[key].at) < 7) showTab(key);
     });
@@ -1040,6 +1070,7 @@
         const hit = scene.pickWithRay(new BABYLON.Ray(camera.target, dirToCam, wantRadius), m => !!(m.metadata && m.metadata.blocksCamera));
         let r = hit && hit.hit ? hit.distance - 0.3 : wantRadius;
         if (indoors) r = Math.min(r, inside.cameraRoom(camera.target, dirToCam, wantRadius));
+        else if (built.threadsInside && near(built.threadsInside, 6)) r = Math.min(r, 3.2);   // inside Town Threads: the camera comes in with you
         r = Math.max(indoors ? 0.45 : 0.8, r);
         camera.radius = r < camera.radius ? r : camera.radius + (r - camera.radius) * 0.1;   // pull in at once, ease back out
         // so close that your own body would fill the screen: hide it until the camera has room again
@@ -1062,6 +1093,8 @@
         $('where').textContent = T.hint('On your EV scooter · ↑ to go · Shift for full speed · F to get off');
       } else if (BABYLON.Vector3.Distance(you.holder.position, ev.position) < 3) {
         $('where').textContent = T.hint('Your EV scooter · press F to ride');
+      } else if (atThreads()) {
+        $('where').textContent = T.hint('Town Threads, the textile shop · press T to look in and message Vetri');
       } else if (tourLine) {
         $('where').textContent = tourLine;
       } else if (built.counter) {

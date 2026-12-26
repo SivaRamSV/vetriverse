@@ -8,6 +8,8 @@ Endpoints:
     POST /talk {visitor_id, name, text, greeted?} -> {"reply", "did", "bill", "brain"}   (Annachi)
     POST /guide {visitor_id, name, text, where, greeted?} -> {"reply", "brain"}            (Vetri, the guide)
     GET  /vetri?after=ID                -> what's happening in the shop: Vetri, packing, deliveries
+    POST /threads {visitor_id, name, text} -> {"reply", "cards"}   (Vetri at Town Threads, the textile shop)
+    GET  /threads/...                   -> Town Threads' own screens, view-only
 
 It uses only Python's standard library plus the vetri package (pip install -e ../../vetri-grocery-agent).
 """
@@ -16,6 +18,7 @@ from __future__ import annotations
 import hmac
 import asyncio
 import base64
+import hashlib
 import json
 import logging
 import os
@@ -47,6 +50,10 @@ ALLOWED_ORIGINS = os.environ.get("TOWN_ORIGINS", "*")   # on the web: https://si
 ACCESS_KEY = os.environ.get("TOWN_ACCESS_KEY", "")         # private test: only visitors with the secret link may talk (kept in Secret Manager)
 PROXY_SCREENS = os.environ.get("TOWN_PROXY_SCREENS") == "1"   # on Cloud Run there's one port: Vetri's screens are served through this one
 GOOGLE_CLIENT_ID = os.environ.get("TOWN_GOOGLE_CLIENT_ID", "")   # Google sign-in: talking needs a signed-in Google account
+# Town Threads, the textile shop: its own small service (vetri-textile-agent). Only this brain holds its key, so visitors reach
+# its Vetri only through the sign-in, the door and the limits here; its screens are open to look at.
+THREADS_URL = os.environ.get("TOWN_THREADS_URL", "http://127.0.0.1:8040").rstrip("/")
+THREADS_KEY = os.environ.get("TOWN_THREADS_KEY", "")
 ALLOWED_EMAILS = {e.strip().lower() for e in os.environ.get("TOWN_ALLOWED_EMAILS", "").split(",") if e.strip()}   # optional: a private list
 _tokens: dict = {}   # verified sign-ins, so each message doesn't re-check with Google
 _tokens_lock = threading.Lock()
@@ -102,7 +109,7 @@ def signed_in(token: str):
 CLOSED = os.environ.get("TOWN_CLOSED", "") not in ("", "0")
 CLOSED_SAYS = "The town is resting for now: its AI budget for the month is used up. You can still watch it from above."
 ONLINE = bool(os.environ.get("K_SERVICE"))   # set by Cloud Run
-BRAIN_PATHS = ("/health", "/vetri", "/godown", "/phone", "/talk", "/guide", "/staff", "/speak", "/door", "/enter", "/leave")
+BRAIN_PATHS = ("/health", "/vetri", "/godown", "/phone", "/talk", "/guide", "/staff", "/speak", "/door", "/enter", "/leave", "/threads")
 MAX_BODY = 4000
 
 
@@ -117,12 +124,27 @@ class Gate:
     MIN_GAP = float(os.environ.get("TOWN_MIN_GAP", 1.5))
     DAILY_LIMIT = int(os.environ.get("TOWN_DAILY_LIMIT", 3000))
     PER_MINUTE = int(os.environ.get("TOWN_PER_MINUTE", 600))
+    # Each message to Town Threads' Vetri costs several AI calls (searching, choosing, replying), so it has its own, lower limits.
+    SHOP_PER_VISIT = int(os.environ.get("TOWN_THREADS_PER_VISIT", 12))
+    SHOP_DAILY = int(os.environ.get("TOWN_THREADS_DAILY", 300))
 
     def __init__(self):
         self.count, self.last = {}, {}
         self.voices, self.calls, self.minute = {}, {}, 0
         self.day, self.today = time.strftime("%Y-%m-%d"), 0
+        self.shop, self.shop_today = {}, 0
         self.lock = threading.Lock()
+
+    def shop_check(self, visitor_id):
+        """Town Threads' own limits, on top of check(). None if the message may go, otherwise the reason."""
+        with self.lock:
+            if self.shop_today >= self.SHOP_DAILY:
+                return "Town Threads has closed its WhatsApp for today. Please come back tomorrow."
+            if self.shop.get(visitor_id, 0) >= self.SHOP_PER_VISIT:
+                return "That's all the messages to Town Threads for this visit. Thank you for shopping!"
+            self.shop[visitor_id] = self.shop.get(visitor_id, 0) + 1
+            self.shop_today += 1
+            return None
 
     def may_hear(self, visitor_id):
         """Speech costs money too: a few spoken lines for every message, and the same kind of daily limit for the town."""
@@ -147,6 +169,7 @@ class Gate:
         with self.lock:
             if time.strftime("%Y-%m-%d") != self.day:
                 self.day, self.today, self.count, self.voices, self.last = time.strftime("%Y-%m-%d"), 0, {}, {}, {}
+                self.shop, self.shop_today = {}, 0
             if self.today >= self.DAILY_LIMIT:
                 return "Everyone in town is resting for today. Please come back tomorrow."
             if self.count.get(visitor_id, 0) >= self.MAX_PER_VISIT:
@@ -276,9 +299,58 @@ def make_handler(annachi: Annachi, life: ShopLife | None = None, guide: Guide | 
             self.end_headers()
             self.wfile.write(data)
 
+        def _threads_screens(self):
+            """Town Threads' screens and photos, passed through for looking only (GET). Its own server refuses changes without the key."""
+            rest = self.path[len("/threads"):] or "/"
+            if rest == "/" and self.path == "/threads":   # the screens use relative paths: they need the trailing slash
+                self.send_response(301)
+                self.send_header("location", "/threads/")
+                self.send_header("content-length", "0")
+                return self.end_headers()
+            if not re.fullmatch(r"/[A-Za-z0-9._/-]*(\?[A-Za-z0-9=&._-]*)?", rest) or ".." in rest:
+                return self._send(404, {"error": "not found"})
+            try:
+                resp = urllib.request.urlopen(urllib.request.Request(THREADS_URL + rest, headers={"accept": self.headers.get("accept", "*/*")}), timeout=15)
+                code, headers, data = resp.status, resp.headers, resp.read()
+            except urllib.error.HTTPError as e:
+                code, headers, data = e.code, e.headers, e.read()
+            except Exception:
+                return self._send(502, {"error": "Town Threads is not answering"})
+            self.send_response(code)
+            for k in ("content-type", "cache-control"):
+                if headers.get(k):
+                    self.send_header(k, headers[k])
+            self.send_header("content-security-policy", "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; "
+                                                        f"frame-ancestors 'self' {TOWN_PAGE}")
+            self.send_header("content-length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+
+        def _threads_chat(self, visitor_id, name, text):
+            """A visitor's WhatsApp message to Town Threads. The shop knows them only as T-<a hash>, never their account."""
+            refused = gate.shop_check(visitor_id)
+            if refused:
+                return self._send(200, {"reply": refused, "cards": [], "limited": True})
+            body = json.dumps({"via": "whatsapp", "customer_id": "T-" + hashlib.sha256(visitor_id.encode()).hexdigest()[:12],
+                               "name": name, "text": text}).encode()
+            req = urllib.request.Request(THREADS_URL + "/api/chat", data=body, method="POST",
+                                         headers={"content-type": "application/json", "x-town-key": THREADS_KEY})
+            try:
+                got = json.loads(urllib.request.urlopen(req, timeout=110).read())
+            except Exception as e:
+                log.warning("Town Threads didn't answer (%s)", e)
+                return self._send(200, {"reply": "Town Threads isn't answering right now. Please try again in a minute.", "cards": []})
+            keep = ("id", "title", "pays", "price", "rack", "count", "reason")
+            cards = [{k: c.get(k) for k in keep} | {"photo": "/threads/photos/" + c["photo"]} for c in got.get("cards", [])
+                     if re.fullmatch(r"[A-Za-z0-9-]+\.(png|jpg|jpeg|webp)", str(c.get("photo", "")))]
+            log.info("Town Threads replied (%d characters)", len(got.get("reply", "")))
+            return self._send(200, {"reply": got.get("reply", ""), "cards": cards, "brain": "Town Threads"})
+
         def do_GET(self):
             if self._busy():
                 return
+            if self.path == "/threads" or self.path.startswith("/threads/"):
+                return self._threads_screens()
             if PROXY_SCREENS and not self.path.startswith(BRAIN_PATHS):
                 return self._proxy()
             if self.path == "/health":
@@ -325,7 +397,7 @@ def make_handler(annachi: Annachi, life: ShopLife | None = None, guide: Guide | 
             if CLOSED and self.path != "/leave":
                 return self._send(503, {"error": "closed", "closed": True, "reply": CLOSED_SAYS})
             at_the_door = self.path in ("/enter", "/leave")
-            if not at_the_door and self.path not in ("/talk", "/guide", "/phone", "/staff", "/speak") or (self.path == "/guide" and not guide) \
+            if not at_the_door and self.path not in ("/talk", "/guide", "/phone", "/staff", "/speak", "/threads") or (self.path == "/guide" and not guide) \
                     or (self.path == "/phone" and not life):
                 return self._send(404, {"error": "not found"})
             length = self.headers.get("content-length") or ""
@@ -374,6 +446,8 @@ def make_handler(annachi: Annachi, life: ShopLife | None = None, guide: Guide | 
             if refused:
                 return self._send(200, {"reply": refused, "did": [], "brain": "gate", "limited": True})
             log.info("a visitor to %s (%d characters)", self.path[1:], len(text))   # not who they are or what they said
+            if self.path == "/threads":
+                return self._threads_chat(visitor_id, name, text)
             if self.path == "/phone":
                 try:
                     return self._send(200, life.phone_send(visitor_id, name, text))

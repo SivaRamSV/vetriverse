@@ -1,5 +1,5 @@
 // Vetri, the AI agent, as a small floating companion beside your shoulder. Copies of Vetri work in the town's
-// shops (one runs Annachi Kadai's orders); this copy is your guide. Press Tab or tap it to ask: take me to
+// shops (Annachi Kadai's orders, Town Threads' customers); this copy is your guide. Press Tab or tap it to ask: take me to
 // the shops where I work, give me a tour, or what can I do here.
 (function (T) {
   const { V, C } = T;
@@ -7,11 +7,11 @@
 
   const STOP_TALK = {
     'Town gate': 'Welcome to Vetriverse. This is the bazaar road. Every shop you see runs on real people, and some of them have an AI helper.',
-    'Bus stand': 'The bus stand. Buses to the beach and the hills leave from here. Soon, an AI agent will tell people when their bus is really coming.',
+    'Town Threads': "Town Threads, the textile shop. Selvi runs it, and another copy of me is her newest staff member: I answer the customers' WhatsApp with photos of real sarees from the shelves. Walk in through the glass doors, and tap the tablet on the counter to see the shop's screens.",
     'Annachi Kadai': 'Annachi Kadai. Annachi has run this shop since 1987. Another copy of me works inside: I take his WhatsApp orders, check the stock and make the bills. Walk in through the glass doors and you will see me on the big screen.',
     'Tea stall': "Ravi's tea stall. No AI here yet. Just very good tea.",
     'Vegetable market': "The vegetable market. Valli sells here every morning. She is next on the list for an AI helper.",
-    'Temple': 'The temple, below the hills. That is the end of the tour. Open the menu any time and I will take you back to Annachi Kadai.',
+    'Temple': 'The temple, below the hills. That is the end of the tour. Open the menu any time and I will take you back to the shops where I work.',
   };
 
   T.Guide = class {
@@ -44,7 +44,7 @@
       // tour stops, from the places in the town plan
       const find = name => built.markers.find(mk => mk.name.toLowerCase().includes(name));
       this.stops = [{ name: 'Town gate', pos: built.spawn.clone() }];
-      for (const [key, name] of [['bus', 'Bus stand'], ['annachi', 'Annachi Kadai'], ['tea', 'Tea stall'], ['market', 'Vegetable market'], ['temple', 'Temple']]) {
+      for (const [key, name] of [['threads', 'Town Threads'], ['annachi', 'Annachi Kadai'], ['tea', 'Tea stall'], ['market', 'Vegetable market'], ['temple', 'Temple']]) {
         const mk = find(key); if (mk) this.stops.push({ name, pos: mk.pos.clone() });
       }
 
@@ -78,13 +78,14 @@
       const say = $('guideSay'), opts = $('guideOpts');
       $('guide').classList.remove('show');
       const name = this.actions.name(), choices = {
-        hello: [`Vanakkam${name ? ' ' + name : ''}! I am Vetri, an AI agent. Do you want a guided tour? I will show you how a typical order works in Annachi Kadai. It takes under two minutes, and you only have to watch.`, [
-          ['Yes, show me', () => this.showOrder(0)],
+        hello: [`Welcome${name ? ' ' + name : ''}! I am Vetri, an AI agent. I work in two shops in this town. Which one shall I show you around?`, [
+          ['Annachi Kadai, the grocery', () => this.showOrder(0)],
+          ['Town Threads, the textile shop', () => { this.close(); this.actions.goToThreads(); }],
           ['No, I will explore on my own', () => this.close()],
           ['What else can I do here?', () => this.menu('main')],
         ]],
-        main: ['Vanakkam! I am Vetri, an AI agent. Copies of me work in the shops of this town, and this one is your guide. Right now I am switched on in Annachi Kadai, where I take the orders. What would you like?', [
-          ['Guided tour: how an order works', () => this.showOrder(0)],
+        main: ['Welcome! I am Vetri, an AI agent. Copies of me work in the shops of this town, and this one is your guide. Right now I am switched on in Annachi Kadai, where I take the orders, and in Town Threads, the textile shop. What would you like?', [
+          ['Guided tour: how an order works in Annachi Kadai', () => this.showOrder(0)],
           ['Ask me anything', () => { this.close(); this.actions.askGuide(); }],
           ['Take me to the shops where I work', () => this.menu('shops')],
           ['Give me a tour of the town', () => this.startTour()],
@@ -93,7 +94,7 @@
         ]],
         shops: ['Here is where I am working. Go in, talk to Annachi, and see how the shop runs with me:', [
           ['Annachi Kadai · I take the orders here', () => { this.close(); this.actions.goInsideShop(); }],
-          ['Sri Lakshmi Textiles · I start here soon', null],
+          ['Town Threads · I help the salesmen here', () => { this.close(); this.actions.goToThreads(); }],
           ['Government Hospital · I start here soon', null],
           ['Back', () => this.menu('main')],
         ]],
@@ -101,6 +102,7 @@
           [T.isTouch ? 'Use the circle to walk and turn, drag to look, pinch to zoom' : '↑ walk, ← → turn, Shift run, Space jump', null],
           ['Walk into a yellow circle to go inside', null],
           [T.isTouch ? "At Annachi's counter, tap Talk to order" : "E at Annachi's counter: talk and order", null],
+          [T.isTouch ? 'At Town Threads, tap its button or the counter tablet' : 'T at Town Threads: see its screens and message the shop', null],
           [T.isTouch ? 'The buttons on the left: your phone, the map, your eyes, god view' : 'C your own eyes, M the map, G god view', null],
           ['Back', () => this.menu('main')],
         ]],
@@ -132,7 +134,7 @@
       const a = this.actions;
       if (i === 0) a.menuClosed();
       const steps = [
-        { at: 'counter', say: 'Come with me. Right now, one shop in this town works with an AI agent: Annachi Kadai. This is Annachi. Raja packs, Mani delivers, and Selvam looks after the godown. I am Vetri: I take the orders and keep the stock.' },
+        { at: 'counter', say: 'Come with me. Two shops in this town work with an AI agent, and this is the first: Annachi Kadai. This is Annachi. Raja packs, Mani delivers, and Selvam looks after the godown. I am Vetri: I take the orders and keep the stock.' },
         { at: 'counter', say: 'Say you are a customer. You want 2 kg of rice and 2 litres of oil. You just send a WhatsApp message, the way you talk. It looks like this.', chat: [['you', 'Anna, 2 kg ponni arisi, 2 litre sunflower oil venum']] },
         { at: 'counter', tablet: 'annachi', say: "I read it, check the shelves and make the bill: rice ₹96, oil ₹320, total ₹416. This is Annachi's own tablet, live from the shop. I ask him only when I need his okay." },
         { at: 'counter', say: 'A walk-in order works the same way. You tell Annachi what you want, he tells me, and I make the bill. WhatsApp or counter, every order goes into one list.' },
@@ -142,9 +144,10 @@
       ];
       if (i >= steps.length) {
         a.tablet(null); a.goSpot('counter'); a.film('counter'); this.shotAt = 'counter';
-        this.list('That is how a shop runs with an AI agent. Do you want to try it yourself?', [
+        this.list('That is how a shop runs with an AI agent. In Town Threads, the textile shop, I do the same for sarees, with photos from the shelves. Do you want to try it yourself?', [
           ['Talk to Annachi and order', () => { this.close(); a.counter(); }],
           ['Send a WhatsApp order', () => { this.close(); a.phone(); }],
+          ['Go to Town Threads', () => { this.close(); a.goToThreads(); }],
           ['Back', () => this.showOrder(steps.length - 1)],
           ['Watch it again', () => this.showOrder(0)],
           ['I will explore on my own', () => this.close()],
@@ -197,7 +200,7 @@
         const toStop = stop.pos.subtract(you); toStop.y = 0;
         const lead = toStop.length() > 0.1 ? toStop.normalize().scale(Math.min(6, d)) : V(0, 0, 0);
         target = you.add(lead).add(V(0, 3.0, 0));
-        line = `Follow Vazhi · ${stop.name} · ${d.toFixed(0)} m`;
+        line = `Follow Vetri · ${stop.name} · ${d.toFixed(0)} m`;
         if (d < 9) {
           this.speak(STOP_TALK[stop.name] || stop.name);
           this.next(false);

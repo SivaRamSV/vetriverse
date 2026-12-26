@@ -10,3 +10,5 @@ GOOGLE_CLIENT_ID=                    # from Google Cloud > Google Auth Platform 
 ALLOWED_EMAILS=                      # empty: anyone with a Google account may talk (each has a daily limit); or a,b,c to keep it to a list
 MAX_PER_PERSON=25                    # messages per Google account per day
 BRAIN_URL=                           # filled in by deploy-brain.sh
+THREADS_SERVICE=town-threads         # Town Threads, the textile shop (deploy-threads.sh)
+THREADS_URL=                         # filled in by deploy-threads.sh

@@ -162,6 +162,142 @@
       signAt([ta, en], w - 0.4, 1.2, signBg.toHexString(), [taColor, enColor], f, 0, 3.85, -1.07, [0.36, 0.2]);
     }
 
+    // Town Threads: a modern textile showroom you can walk into. Glass front and glass doors under a glass canopy; inside,
+    // wall racks of folded sarees, sarees draped on stands in the windows, a display table, cushioned stools in front of a
+    // long counter where sarees are unfolded for customers, and Vetri's tablet on the counter. All plain boxes in one batch,
+    // so it costs little on budget phones.
+    let glassMat = null;
+    function glassPane(f, w, h, x, y, z, rx = 0, ry = 0) {
+      if (!glassMat) {
+        glassMat = new BABYLON.StandardMaterial('shopGlass', scene);
+        glassMat.diffuseColor = C('#e3f1f6'); glassMat.specularColor = C('#ffffff'); glassMat.specularPower = 260;
+        glassMat.alpha = 0.09; glassMat.backFaceCulling = false;
+      }
+      const g = BABYLON.MeshBuilder.CreatePlane('shopGlass', { width: w, height: h }, scene), at = T.decompose(M(x, y, z, rx, ry, 0).multiply(f));
+      g.position = at.p; g.rotationQuaternion = at.q; g.material = glassMat; g.isPickable = false; g.freezeWorldMatrix();
+      meshes.push(g);
+    }
+    function threadsShop(f, p) {
+      const b = new T.Batch(), d = T.drawer(b, f, addCollider), W = 12, D = 13, z0 = -0.2, H = 3.7;
+      const wall = C('#f3ebde'), wood = C('#6e4527'), woodLight = C('#a87a4f'), steel = C('#2b2f36'), gold = C('#d9b24c');
+      const brand = C(p.colour || '#8e1b24'), saree = ['#b3173a', '#8e1b24', '#f28c0d', '#26734d', '#73268c', '#1a59b3', '#d9bf1a', '#0f7f7a', '#c2185b', '#e8d9b5', '#5d2e8c', '#2e7d32'];
+      let n = 0; const next = () => C(saree[(n++ * 5) % saree.length]);   // 5 and 12 share no factor: every colour, mixed
+      const shade = (c, k) => T.lerpColor(c, k > 0 ? BABYLON.Color3.White() : BABYLON.Color3.Black(), Math.abs(k));
+
+      // floor, walls, ceiling
+      d.box(W - 0.2, 0.16, D, 0, 0.08, D / 2, C('#efe7da'));                                   // marble
+      d.box(2.2, 0.02, D - 3.2, 0, 0.17, (D - 3.2) / 2 + 0.2, brand);                           // a red runner from the door to the counter
+      for (const s of [-1, 1]) d.box(0.12, 0.021, D - 3.2, s * 1.04, 0.172, (D - 3.2) / 2 + 0.2, gold);
+      d.box(W + 0.4, 0.14, 1.8, 0, 0.07, -1.0, C('#bdb6aa'));                                  // granite step outside
+      for (const s of [-1, 1]) { d.solid(0.3, H, D, s * (W / 2 - 0.15), H / 2, D / 2, wall); d.box(0.04, 1.0, D - 0.4, s * (W / 2 - 0.32), 0.5, D / 2, wood); }
+      d.solid(W, H, 0.3, 0, H / 2, D, wall);
+      d.box(W - 0.4, 0.12, D - 0.2, 0, H, D / 2, C('#fbf8f2'));                               // ceiling
+      for (let i = 0; i < 4; i++) for (const x of [-2.6, 0, 2.6]) d.box(1.4, 0.04, 0.5, x, H - 0.07, 1.8 + i * 2.6, C('#fffbea'));   // light panels
+      for (const s of [-1, 1]) d.box(0.06, 0.08, D - 0.4, s * (W / 2 - 0.34), H - 0.14, D / 2, gold);                                // gold cove
+
+      // the storey above: dark facade, a band of windows, wooden fins, the sign, a parapet
+      d.box(W + 0.4, 3.3, D + 0.6, 0, H + 1.7, D / 2 - 0.2, C('#33373e'));
+      d.box(W - 1.2, 1.3, 0.08, 0, H + 2.15, -0.52, C('#24323c'));
+      for (let i = 0; i <= 6; i++) d.box(0.1, 1.4, 0.14, -(W - 1.2) / 2 + i * (W - 1.2) / 6, H + 2.15, -0.56, C('#8a6a4a'));
+      d.box(W + 0.6, 0.3, D + 0.8, 0, H + 3.45, D / 2 - 0.2, C('#26292e'));
+      d.cyl(0.6, 0.6, 1.2, W * 0.3, H + 4.2, D * 0.7, C('#121212'));
+      d.box(W - 0.8, 1.0, 0.2, 0, H + 0.75, -0.62, brand);
+      d.box(W - 0.7, 0.05, 0.22, 0, H + 0.24, -0.62, gold); d.box(W - 0.7, 0.05, 0.22, 0, H + 1.26, -0.62, gold);
+      signAt([p.sign_ta || '', p.sign_en || 'SHOP'], W - 1.2, 0.92, brand.toHexString(), ['#f2d27a', '#ffffff'], f, 0, H + 0.75, -0.73, [0.34, 0.19]);
+
+      // the glass front: slim steel frames, two big windows, glass doors folded open inside, a glass canopy outside
+      d.box(W, 0.14, 0.12, 0, H - 0.1, z0, steel); d.box(W, 0.08, 0.12, 0, 0.2, z0, steel);
+      for (const x of [-W / 2 + 0.08, -1.35, 1.35, W / 2 - 0.08]) d.box(0.1, H - 0.2, 0.12, x, H / 2, z0, steel);
+      const pane = W / 2 - 0.13 - 1.4;
+      for (const s of [-1, 1]) {
+        glassPane(f, pane, H - 0.3, s * (1.4 + pane / 2), H / 2, z0);
+        addCollider(pane, H, 0.12, M(s * (1.4 + pane / 2), H / 2, z0).multiply(f));
+        glassPane(f, 1.2, H - 0.5, s * 1.32, (H - 0.5) / 2 + 0.2, z0 + 0.62, 0, Math.PI / 2);   // door, folded open against the window
+        d.box(0.03, 0.5, 0.03, s * 1.36, 1.1, z0 + 1.15, C('#d9d9d9'));
+      }
+      glassPane(f, W + 0.2, 1.8, 0, H + 0.15, -1.1, Math.PI / 2);
+      for (const x of [-W / 2 + 0.3, -2, 2, W / 2 - 0.3]) { d.box(0.07, 0.07, 1.9, x, H + 0.1, -1.1, steel); d.box(0.05, 0.8, 0.05, x, H + 0.5, -0.2, steel, 0.9); }
+
+      // a folded saree: the cloth, and the zari border showing at the front
+      const folded = (x, y, z, c, alongZ) => {
+        if (alongZ) { d.box(0.46, 0.085, 0.86, x, y, z, c); d.box(0.012, 0.03, 0.86, x + Math.sign(-x) * 0.235, y + 0.012, z, gold); }
+        else { d.box(0.86, 0.085, 0.46, x, y, z, c); d.box(0.86, 0.03, 0.012, x, y + 0.012, z - 0.235, gold); }
+      };
+      // wall racks, floor to near the ceiling, each pigeonhole stacked with sarees
+      for (const s of [-1, 1]) {
+        const x = s * (W / 2 - 0.62), z1 = 1.4, z2 = D - 3.4, cols = 6, cw = (z2 - z1) / cols, rows = [0.25, 0.85, 1.45, 2.05, 2.65];
+        d.solid(0.72, 3.15, z2 - z1 + 0.1, x + s * 0.06, 1.6, (z1 + z2) / 2, wood);           // the back of the rack (a wall)
+        for (const y of [...rows, 3.2]) d.box(0.74, 0.05, z2 - z1 + 0.1, x - s * 0.02, y, (z1 + z2) / 2, woodLight);
+        for (let c = 0; c <= cols; c++) d.box(0.74, 3.0, 0.05, x - s * 0.02, 1.72, z1 + c * cw, woodLight);
+        for (const y of rows.slice(0, 5)) for (let c = 0; c < cols; c++) {
+          const k = 3 + ((c + y * 10) | 0) % 3;
+          for (let j = 0; j < k; j++) folded(x - s * 0.06, y + 0.07 + j * 0.088, z1 + (c + 0.5) * cw, next(), true);
+        }
+      }
+      // behind the counter: a tall cabinet of pattu boxes, and the shop's name lit on the wall
+      const backZ = D - 0.55;
+      d.box(W - 2.2, 3.1, 0.6, 0, 1.6, backZ, wood);
+      for (const y of [0.3, 0.95, 1.6, 2.25]) {
+        d.box(W - 2.3, 0.04, 0.6, 0, y, backZ - 0.02, woodLight);
+        for (let i = 0; i < 9; i++) folded(-4.0 + i * 1.0, y + 0.07, backZ - 0.1, next(), false), folded(-4.0 + i * 1.0, y + 0.16, backZ - 0.1, next(), false);
+      }
+      d.box(4.6, 0.55, 0.06, 0, 3.15, backZ - 0.33, brand);
+
+      // the long counter, sarees unfolded across it for a customer, and Vetri's tablet
+      const cz = D - 2.7;
+      d.solid(8.4, 0.92, 0.95, 0, 0.46, cz, wood);
+      d.box(8.6, 0.06, 1.1, 0, 0.95, cz, C('#f7f3ec'));
+      d.box(8.4, 0.05, 0.02, 0, 0.75, cz - 0.48, gold);
+      for (const [x, c] of [[-2.6, '#8e1b24'], [-0.6, '#73268c'], [1.4, '#26734d']]) {
+        const cl = C(c);
+        d.box(1.25, 0.015, 0.95, x, 0.985, cz, cl);                                           // spread on the counter
+        d.box(1.25, 0.62, 0.015, x, 0.68, cz - 0.565, cl);                                    // falling over the front
+        d.box(1.25, 0.1, 0.017, x, 0.42, cz - 0.566, gold);                                   // its zari border
+        d.box(0.12, 0.015, 0.95, x + 0.56, 0.99, cz, gold);
+      }
+      d.box(0.12, 0.3, 0.12, 3.3, 1.12, cz, C('#3a3a3a'));
+      d.box(0.55, 0.38, 0.04, 3.3, 1.42, cz - 0.02, C('#161616'), -0.3);
+      d.box(0.49, 0.32, 0.01, 3.3, 1.42, cz - 0.045, C('#3d6f93'), -0.3);                    // the screen
+      {   // an invisible box over the tablet, so a click or tap on it opens the shop's screens (main.js)
+        const hit = BABYLON.MeshBuilder.CreateBox('threadsTablet', { width: 0.9, height: 0.8, depth: 0.5 }, scene), at = T.decompose(M(3.3, 1.35, cz).multiply(f));
+        hit.position = at.p; hit.rotationQuaternion = at.q; hit.visibility = 0; hit.metadata = { threadsTablet: true }; hit.freezeWorldMatrix();
+      }
+      // furniture from real 3D models (models/threads, Poly Haven, CC0), loaded after the town is up (main.js)
+      const props = out.threadsProps = [], prop = (file, x, y, z, ry = 0, sc = 1) => props.push({ file, at: M(x, y, z, 0, ry, 0, V(sc, sc, sc)).multiply(f) });
+      for (const x of [-3.0, -1.0, 1.0, 3.0]) prop('Ottoman_01', x, 0.16, cz - 1.3);           // customers sit here while sarees are shown
+      for (const z of [2.2, 5.2]) for (const x of [-2.4, 2.4]) prop('modern_ceiling_lamp_01', x, H - 1.17, z);
+      for (const x of [-2.4, 0, 2.4]) prop('modern_ceiling_lamp_01', x, H - 1.17, cz - 0.2);
+      for (const x of [-3.6, 3.6]) prop('brass_diya_lantern', x, H - 1.0, cz, 0, 1.8);         // brass lamps over the counter's ends
+      prop('ornate_mirror_01', W / 2 - 0.33, 1.65, cz - 1.0, -Math.PI / 2, 2.4);                // a mirror to see a saree against you
+      for (const x of [-2.1, 2.1]) prop('brass_vase_01', x, 0.16, 0.5, 0, 1.4);                 // either side of the doors
+      // a display table to the left of the runner (the way to the counter stays clear), sarees fanned out on it
+      d.solid(1.2, 0.72, 2.2, -3.0, 0.36, 5.0, wood);
+      d.box(1.3, 0.05, 2.3, -3.0, 0.745, 5.0, woodLight);
+      for (let i = 0; i < 7; i++) d.box(0.95, 0.02, 0.5, -3.0, 0.78 + i * 0.012, 4.25 + i * 0.25, next(), 0, (i - 3) * 0.18, 0);
+      // in each window: a saree pleated and draped on a stand, the way showrooms show them, on a white plinth
+      for (const s of [-1, 1]) {
+        const x = s * 3.6, z = 0.75, c = next();
+        d.box(2.0, 0.16, 1.1, x, 0.25, z, C('#f6f4f0'));
+        d.cyl(0.03, 0.03, 2.35, x - 0.75, 1.5, z + 0.25, steel); d.cyl(0.03, 0.03, 2.35, x + 0.75, 1.5, z + 0.25, steel);
+        d.box(1.65, 0.04, 0.04, x, 2.66, z + 0.25, steel);
+        for (let i = 0; i < 10; i++) {                                                         // the pleats, catching the light
+          const px = x - 0.68 + i * 0.152, lit = i % 2 ? -0.18 : 0.06;
+          d.box(0.16, 2.2, 0.02, px, 1.55, z + 0.25 + (i % 2 ? 0.035 : -0.035), shade(c, lit), 0, (i % 2 ? 0.45 : -0.45), 0);
+          d.box(0.16, 0.2, 0.025, px, 0.55, z + 0.25 + (i % 2 ? 0.035 : -0.035), shade(gold, lit * 0.5), 0, (i % 2 ? 0.45 : -0.45), 0);
+        }
+        const pc = shade(c, 0.12);                                                             // the pallu, thrown over the rail
+        d.box(0.55, 1.5, 0.02, x + s * 0.35, 1.9, z + 0.05, pc, -0.12, 0, s * 0.08);
+        for (let k = 0; k < 4; k++) d.box(0.55, 0.05, 0.022, x + s * 0.35, 1.25 + k * 0.12, z + 0.04, gold, -0.12, 0, s * 0.08);
+      }
+      finish(b, 'townThreads');
+      out.people.push({ name: p.keeper || '', at: local(f, -1.4, 0.18, cz + 0.9), faceTo: local(f, -1.4, 0, 0), look: 'saree' });
+      out.people.push({ at: local(f, 1.0, 0.18, cz + 0.9), faceTo: local(f, 1.0, 0, 0), look: 'shirt' });   // a salesman
+      out.threads = local(f, 0, 0, -1.6);
+      out.threadsIn = BABYLON.Vector3.TransformNormal(V(0, 0, 1), f).normalize();
+      out.threadsInside = local(f, 0, 0, D / 2);
+      return 9;
+    }
+
     const out = { roads, road, counter: null, people: [], walkPaths: [], meshes, markers: [] };
     const NAMES = { annachi_kadai: 'Annachi Kadai', tea_stall: 'Tea stall', hospital: 'Hospital', temple: 'Temple', bus_stand: 'Bus stand', market: 'Market', school: 'School', church: 'Church' };
     const MARK = { annachi_kadai: '#ffc93c', hospital: '#e0393e', temple: '#f28c1a', bus_stand: '#2f9a5a', market: '#7a3a1a', school: '#3a6ad9', church: '#9a9aa8' };
@@ -203,13 +339,10 @@
         return 5;
       },
       shop(f, p) {
+        if (p.kind === 'textile') return threadsShop(f, p);
         const b = new T.Batch(), d = T.drawer(b, f, addCollider), col = C(p.colour || '#7a4a9a');
         shopShell(d, f, 9, 8, C(pick(T.PALETTE.walls)), col, p.sign_ta || '', p.sign_en || 'SHOP', '#ffffff', '#ffffff');
-        const saree = T.PALETTE.saree;
-        if (p.kind === 'textile') {
-          for (let i = 0; i < 9; i++) d.box(0.6, 2, 0.04, -3.6 + i * 0.9, 1.6, 7.4, T.lerpColor(C(saree[i % saree.length]), BABYLON.Color3.White(), 0.1 * (i % 3)));
-          for (let i = 0; i < 5; i++) for (let k = 0; k < 5; k++) d.box(0.7, 0.14, 0.5, -3 + i * 1.5, 1.12 + k * 0.15, 1.6, C(saree[(i + k) % saree.length]));
-        } else if (p.kind === 'pharmacy') {
+        if (p.kind === 'pharmacy') {   // (the textile shop is Town Threads, built by threadsShop above)
           for (let row = 0; row < 4; row++) { d.box(8, 0.05, 0.6, 0, 0.6 + row * 0.55, 7.5, C('#f2f2f2')); for (let i = 0; i < 18; i++) d.box(0.3, 0.22, 0.2, -3.7 + i * 0.44, 0.75 + row * 0.55, 7.45, i % 3 ? C('#e6e6f2') : C('#4d99e6')); }
           d.box(0.9, 0.3, 0.12, 3.6, 3.85, -1.12, C('#1abf4d')); d.box(0.3, 0.9, 0.12, 3.6, 3.85, -1.12, C('#1abf4d'));
         } else if (p.kind === 'bakery') {
@@ -222,7 +355,7 @@
         }
         if (p.kind !== 'jewellery') d.solid(6, 1, 0.8, 0, 0.5, 1.6, C('#80522e'));
         finish(b, 'shop');
-        out.people.push({ name: p.keeper || '', at: local(f, 1.2, 0.18, 2.6), faceTo: local(f, 1.2, 0, -2), look: p.kind === 'textile' ? 'saree' : 'shirt' });
+        out.people.push({ name: p.keeper || '', at: local(f, 1.2, 0.18, 2.6), faceTo: local(f, 1.2, 0, -2), look: 'shirt' });
         return 6;
       },
       hospital(f, p) {
