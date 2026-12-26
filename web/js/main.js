@@ -692,6 +692,9 @@
         moveTo(built.threads, Math.atan2(built.threadsIn.x, built.threadsIn.z), false);
         setTimeout(() => showTab('threads'), 700);
       },
+      threadsSpot: at => { if (built.threadsSpots) moveTo(built.threadsSpots[at], Math.atan2(built.threadsIn.x, built.threadsIn.z), false); },   // the Town Threads tour
+      threadsTablet: () => showTab('threads'),
+      messageThreads: () => $('tabMessage').onclick(),
       goOutside: () => { if (indoors) goOut(); },
       askGuide: () => talkTo.open('guide', `Welcome ${visitor.name}! Ask me anything about this town, or how I help in its shops.`, indoors ? 'inside Annachi Kadai' : 'on the bazaar road'),
       menuOpened: () => {   // black and white, slow motion, like GTA

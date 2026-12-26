@@ -295,6 +295,7 @@
       out.threads = local(f, 0, 0, -1.6);
       out.threadsIn = BABYLON.Vector3.TransformNormal(V(0, 0, 1), f).normalize();
       out.threadsInside = local(f, 0, 0, D / 2);
+      out.threadsSpots = { front: out.threads, racks: local(f, 0, 0, 2.6), counter: local(f, 0.6, 0, cz - 1.5) };   // where the guided tour stands you
       return 9;
     }
 

@@ -80,12 +80,13 @@
       const name = this.actions.name(), choices = {
         hello: [`Welcome${name ? ' ' + name : ''}! I am Vetri, an AI agent. I work in two shops in this town. Which one shall I show you around?`, [
           ['Annachi Kadai, the grocery', () => this.showOrder(0)],
-          ['Town Threads, the textile shop', () => { this.close(); this.actions.goToThreads(); }],
+          ['Town Threads, the textile shop', () => this.showThreads(0)],
           ['No, I will explore on my own', () => this.close()],
           ['What else can I do here?', () => this.menu('main')],
         ]],
         main: ['Welcome! I am Vetri, an AI agent. Copies of me work in the shops of this town, and this one is your guide. Right now I am switched on in Annachi Kadai, where I take the orders, and in Town Threads, the textile shop. What would you like?', [
           ['Guided tour: how an order works in Annachi Kadai', () => this.showOrder(0)],
+          ['Guided tour: Town Threads, the textile shop', () => this.showThreads(0)],
           ['Ask me anything', () => { this.close(); this.actions.askGuide(); }],
           ['Take me to the shops where I work', () => this.menu('shops')],
           ['Give me a tour of the town', () => this.startTour()],
@@ -94,7 +95,7 @@
         ]],
         shops: ['Here is where I am working. Go in, talk to Annachi, and see how the shop runs with me:', [
           ['Annachi Kadai · I take the orders here', () => { this.close(); this.actions.goInsideShop(); }],
-          ['Town Threads · I help the salesmen here', () => { this.close(); this.actions.goToThreads(); }],
+          ['Town Threads · I help the salesmen here', () => this.showThreads(0)],
           ['Government Hospital · I start here soon', null],
           ['Back', () => this.menu('main')],
         ]],
@@ -147,7 +148,7 @@
         this.list('That is how a shop runs with an AI agent. In Town Threads, the textile shop, I do the same for sarees, with photos from the shelves. Do you want to try it yourself?', [
           ['Talk to Annachi and order', () => { this.close(); a.counter(); }],
           ['Send a WhatsApp order', () => { this.close(); a.phone(); }],
-          ['Go to Town Threads', () => { this.close(); a.goToThreads(); }],
+          ['Go to Town Threads', () => this.showThreads(0)],
           ['Back', () => this.showOrder(steps.length - 1)],
           ['Watch it again', () => this.showOrder(0)],
           ['I will explore on my own', () => this.close()],
@@ -166,6 +167,40 @@
       for (const [who, text] of s.chat || []) { const p = document.createElement('p'); p.className = who; p.textContent = text; show.appendChild(p); }
       if (s.tablet) a.tablet(s.tablet);
       const wait = s.lorry ? 19000 : 3500 + s.say.split(' ').length * 300 + (s.chat ? 2500 : 0);   // time to read it without hurrying
+      const bar = document.createElement('i'); bar.style.animationDuration = wait + 'ms'; show.appendChild(bar);
+      this.film = setTimeout(go, wait);
+    }
+
+    // the Town Threads tour: the same kind of short film, walking you through the showroom
+    showThreads(i) {
+      const a = this.actions;
+      if (i === 0) a.menuClosed();
+      const steps = [
+        { at: 'front', say: "This is Town Threads, Selvi's textile shop. Another copy of me works here as her newest staff member. Come in." },
+        { at: 'racks', say: 'Pattu, cotton and soft silk sarees fill the racks. Every piece has a stock number and a photo, and I know its colour by the name shops use, like arakku or mayil kazhuthu.' },
+        { at: 'racks', say: 'Say you want a saree for a wedding. You send the shop a WhatsApp message, the way you talk.', chat: [['you', 'Akka, wedding ku arakku pattu venum, 10,000 kulla']] },
+        { at: 'racks', say: 'I search the shelves and answer with photos of real pieces, with their prices. If you like one, I keep it aside for you.', chat: [['vetri', 'Here are two arakku pattu sarees from our shelves: ₹8,900 and ₹9,600. Shall I keep one aside for you?']] },
+        { at: 'counter', say: 'When a new bundle comes from the supplier, the salesman photographs the bill and the sarees. I read them and add each piece to the stock, with its colours.' },
+        { at: 'counter', say: "The tablet on this counter shows the shop's screens: the customers' chats, the stock for the staff, and for the owner, what sells and what people asked for." },
+      ];
+      if (i >= steps.length) {
+        this.list('That is how Town Threads works with an AI agent. Do you want to try it?', [
+          ['Message the shop', () => { this.close(); a.messageThreads(); }],
+          ["Look at the shop's screens", () => { this.close(); a.threadsTablet(); }],
+          ['Back', () => this.showThreads(steps.length - 1)],
+          ['Watch it again', () => this.showThreads(0)],
+          ['I will explore on my own', () => this.close()],
+        ]);
+        $('guide').classList.add('show'); return;
+      }
+      const s = steps[i], go = () => this.showThreads(i + 1);
+      if (i === 0 || this.shotAt !== 'threads-' + s.at) a.threadsSpot(s.at);
+      this.shotAt = 'threads-' + s.at;
+      this.list(s.say, [['Next', go], ...(i ? [['Back', () => this.showThreads(i - 1)]] : []), ['Skip the tour', () => this.close()]]);
+      $('guide').classList.add('show');
+      const show = $('guideShow');
+      for (const [who, text] of s.chat || []) { const p = document.createElement('p'); p.className = who; p.textContent = text; show.appendChild(p); }
+      const wait = 3500 + s.say.split(' ').length * 300 + (s.chat ? 2500 : 0);
       const bar = document.createElement('i'); bar.style.animationDuration = wait + 'ms'; show.appendChild(bar);
       this.film = setTimeout(go, wait);
     }
