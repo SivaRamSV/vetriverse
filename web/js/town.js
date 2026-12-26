@@ -243,7 +243,7 @@
       }
       d.box(4.6, 0.55, 0.06, 0, 3.15, backZ - 0.33, brand);
 
-      // the long counter, sarees unfolded across it for a customer, and Vetri's tablet
+      // the salesmen's long counter, sarees unfolded across it for a customer, and the salesman's tablet
       const cz = D - 2.7;
       d.solid(8.4, 0.92, 0.95, 0, 0.46, cz, wood);
       d.box(8.6, 0.06, 1.1, 0, 0.95, cz, C('#f7f3ec'));
@@ -260,7 +260,21 @@
       d.box(0.49, 0.32, 0.01, 3.3, 1.42, cz - 0.045, C('#3d6f93'), -0.3);                    // the screen
       {   // an invisible box over the tablet, so a click or tap on it opens the shop's screens (main.js)
         const hit = BABYLON.MeshBuilder.CreateBox('threadsTablet', { width: 0.9, height: 0.8, depth: 0.5 }, scene), at = T.decompose(M(3.3, 1.35, cz).multiply(f));
-        hit.position = at.p; hit.rotationQuaternion = at.q; hit.visibility = 0; hit.metadata = { threadsTablet: true }; hit.freezeWorldMatrix();
+        hit.position = at.p; hit.rotationQuaternion = at.q; hit.visibility = 0; hit.metadata = { threadsTablet: 'threadsStaff' }; hit.freezeWorldMatrix();
+      }
+      // Selvi's billing counter, on the right near the doors: where customers pay, with the owner's tablet
+      const bx = 3.4, bz = 3.9;
+      d.solid(0.8, 0.95, 1.8, bx, 0.475, bz, wood);
+      d.box(0.95, 0.05, 1.95, bx, 0.975, bz, C('#2b1d14'));
+      d.box(0.02, 0.05, 1.8, bx - 0.41, 0.75, bz, gold);
+      d.box(0.42, 0.06, 0.3, bx + 0.12, 1.03, bz + 0.55, C('#f2efe8'));                          // the bill book
+      d.box(0.36, 0.1, 0.28, bx + 0.1, 1.05, bz - 0.55, C('#3a3a3a'));                           // the cash drawer
+      d.box(0.1, 0.28, 0.1, bx, 1.14, bz, C('#3a3a3a'));
+      d.box(0.04, 0.36, 0.52, bx - 0.02, 1.43, bz, C('#161616'), 0, 0, 0.3);
+      d.box(0.01, 0.3, 0.46, bx - 0.045, 1.43, bz, C('#3d6f93'), 0, 0, 0.3);                      // the screen, facing the shop
+      {
+        const hit = BABYLON.MeshBuilder.CreateBox('threadsOwnerTablet', { width: 0.6, height: 0.8, depth: 0.9 }, scene), at = T.decompose(M(bx, 1.35, bz).multiply(f));
+        hit.position = at.p; hit.rotationQuaternion = at.q; hit.visibility = 0; hit.metadata = { threadsTablet: 'threadsOwner' }; hit.freezeWorldMatrix();
       }
       // furniture from real 3D models (models/threads, Poly Haven, CC0), loaded after the town is up (main.js)
       const props = out.threadsProps = [], prop = (file, x, y, z, ry = 0, sc = 1) => props.push({ file, at: M(x, y, z, 0, ry, 0, V(sc, sc, sc)).multiply(f) });
@@ -290,12 +304,13 @@
         for (let k = 0; k < 4; k++) d.box(0.55, 0.05, 0.022, x + s * 0.35, 1.25 + k * 0.12, z + 0.04, gold, -0.12, 0, s * 0.08);
       }
       finish(b, 'townThreads');
-      out.people.push({ name: p.keeper || '', at: local(f, -1.4, 0.18, cz + 0.9), faceTo: local(f, -1.4, 0, 0), look: 'saree' });
-      out.people.push({ at: local(f, 1.0, 0.18, cz + 0.9), faceTo: local(f, 1.0, 0, 0), look: 'shirt' });   // a salesman
+      out.people.push({ name: p.keeper || '', at: local(f, bx + 0.95, 0.18, bz), faceTo: local(f, 0, 0, bz), look: 'saree' });   // Selvi, at her billing counter
+      out.people.push({ at: local(f, 0.4, 0.18, cz + 0.9), faceTo: local(f, 0.4, 0, 0), look: 'shirt' });   // a salesman
       out.threads = local(f, 0, 0, -1.6);
       out.threadsIn = BABYLON.Vector3.TransformNormal(V(0, 0, 1), f).normalize();
       out.threadsInside = local(f, 0, 0, D / 2);
-      out.threadsSpots = { front: out.threads, racks: local(f, 0, 0, 2.6), counter: local(f, 0.6, 0, cz - 1.5) };   // where the guided tour stands you
+      out.threadsSpots = { front: out.threads, racks: local(f, 0, 0, 2.6), counter: local(f, 0.6, 0, cz - 1.5), billing: local(f, 1.4, 0, bz) };   // where the guided tour stands you
+      out.threadsFace = { billing: BABYLON.Vector3.TransformNormal(V(1, 0, 0), f).normalize() };   // and which way you face (else into the shop)
       return 9;
     }
 

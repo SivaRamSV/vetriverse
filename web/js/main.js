@@ -692,7 +692,7 @@
         moveTo(built.threads, Math.atan2(built.threadsIn.x, built.threadsIn.z), false);
         setTimeout(() => showTab('threads'), 700);
       },
-      threadsSpot: at => { if (built.threadsSpots) moveTo(built.threadsSpots[at], Math.atan2(built.threadsIn.x, built.threadsIn.z), false); },   // the Town Threads tour
+      threadsSpot: at => { if (!built.threadsSpots) return; const d = (built.threadsFace || {})[at] || built.threadsIn; moveTo(built.threadsSpots[at], Math.atan2(d.x, d.z), false); },   // the Town Threads tour
       threadsTablet: () => showTab('threads'),
       messageThreads: () => $('tabMessage').onclick(),
       goOutside: () => { if (indoors) goOut(); },
@@ -720,7 +720,9 @@
 
     // ---- the shop's tablets: click one, or stand near it and press T, to see its full view ----
     let lastViews = null, tabOpen = null;
-    const TAB_NAMES = { annachi: "Annachi's tablet · Vetri at work", raja: "Raja's packing tablet", delivery: 'Delivery tablet · the bag rack', godown: 'Godown tablet · lorry bill and stock', threads: 'Town Threads · the textile shop' };
+    const TAB_NAMES = { annachi: "Annachi's tablet · Vetri at work", raja: "Raja's packing tablet", delivery: 'Delivery tablet · the bag rack', godown: 'Godown tablet · lorry bill and stock', threads: 'Town Threads · the textile shop',
+      threadsCustomer: "Town Threads' WhatsApp · Vetri answers the customers", threadsStaff: "The salesman's tablet · every piece on the shelves", threadsOwner: "Selvi's tablet · the owner's view" };
+    const THREADS_SCREEN = { threads: '', threadsCustomer: '#whatsapp', threadsStaff: '#shelves', threadsOwner: '#owner' };   // the guided tour opens each person's own screen
     const esc = t => String(t ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
     // Vetri's real screens from Episode 1 run next to the brain. When they're up, a tablet opens the real app.
     const SCREENS = window.TOWN_BRAIN || 'http://127.0.0.1:8766', ROUTE = { annachi: '/owner', raja: '/packing', delivery: '/delivery' };
@@ -744,8 +746,8 @@
     }
     function showTab(key) {
       const brain = window.TOWN_BRAIN || 'http://127.0.0.1:8765';
-      const appUrl = key === 'threads' ? brain + '/threads/' : key === 'godown' ? (lastViews ? brain + '/godown' : null) : (screensUp ? SCREENS + ROUTE[key] : null);
-      $('tabMessage').style.display = key === 'threads' ? '' : 'none';
+      const appUrl = key in THREADS_SCREEN ? brain + '/threads/' + THREADS_SCREEN[key] : key === 'godown' ? (lastViews ? brain + '/godown' : null) : (screensUp ? SCREENS + ROUTE[key] : null);
+      $('tabMessage').style.display = key in THREADS_SCREEN ? '' : 'none';
       if (appUrl) {
         tabOpen = key; tabFrame = true;
         $('tabView').classList.add('app');
@@ -796,7 +798,10 @@
     }
     function closeTab() { tabOpen = null; tabFrame = false; $('tabBody').innerHTML = ''; $('tabView').style.display = 'none'; canvas.focus(); }
     // the tour opens Annachi's tablet a few steps in: start loading it now, out of sight
-    T.preloadTablet = key => { if (screensUp && ROUTE[key]) frameFor(key, SCREENS + ROUTE[key]); };
+    T.preloadTablet = key => {
+      if (key in THREADS_SCREEN) return frameFor(key, (window.TOWN_BRAIN || 'http://127.0.0.1:8765') + '/threads/' + THREADS_SCREEN[key]);
+      if (screensUp && ROUTE[key]) frameFor(key, SCREENS + ROUTE[key]);
+    };
     $('tabClose').onclick = closeTab;
     // Town Threads' screens are for looking; a visitor messages the shop like any customer, and Vetri answers with photos
     $('tabMessage').onclick = () => { closeTab(); talkTo.open('threads', `Vanakkam ${visitor.name}! Town Threads here. Saree, kurti, dhoti, kurta: what are you looking for, and for which occasion?`); };
@@ -838,7 +843,7 @@
     scene.onPointerObservable.add(pi => {
       if (pi.type !== BABYLON.PointerEventTypes.POINTERTAP || !playing || watching) return;
       const m = pi.pickInfo && pi.pickInfo.pickedMesh; let key = m && m.metadata && m.metadata.tablet;
-      if (m && m.metadata && m.metadata.threadsTablet && atThreads()) return showTab('threads');   // Town Threads' counter tablet
+      if (m && m.metadata && m.metadata.threadsTablet && atThreads()) return showTab(m.metadata.threadsTablet);   // Town Threads: the salesman's or Selvi's tablet
       if (!key && T.isTouch && indoors && !(m && m.metadata && m.metadata.guide)) key = tabletUnder(pi.event);
       if (key && inside.tablets[key] && BABYLON.Vector3.Distance(you.holder.position, inside.tablets[key].at) < 7) showTab(key);
     });

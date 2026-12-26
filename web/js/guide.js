@@ -7,7 +7,7 @@
 
   const STOP_TALK = {
     'Town gate': 'Welcome to Vetriverse. This is the bazaar road. Every shop you see runs on real people, and some of them have an AI helper.',
-    'Town Threads': "Town Threads, the textile shop. Selvi runs it, and another copy of me is her newest staff member: I answer the customers' WhatsApp with photos of real sarees from the shelves. Walk in through the glass doors, and tap the tablet on the counter to see the shop's screens.",
+    'Town Threads': "Town Threads, the textile shop. Selvi runs it, and another copy of me is her newest staff member: I answer the customers' WhatsApp with photos of real sarees from the shelves. Walk in through the glass doors: the salesman's tablet is on the long counter, and Selvi's is on her billing counter.",
     'Annachi Kadai': 'Annachi Kadai. Annachi has run this shop since 1987. Another copy of me works inside: I take his WhatsApp orders, check the stock and make the bills. Walk in through the glass doors and you will see me on the big screen.',
     'Tea stall': "Ravi's tea stall. No AI here yet. Just very good tea.",
     'Vegetable market': "The vegetable market. Valli sells here every morning. She is next on the list for an AI helper.",
@@ -103,7 +103,7 @@
           [T.isTouch ? 'Use the circle to walk and turn, drag to look, pinch to zoom' : '↑ walk, ← → turn, Shift run, Space jump', null],
           ['Walk into a yellow circle to go inside', null],
           [T.isTouch ? "At Annachi's counter, tap Talk to order" : "E at Annachi's counter: talk and order", null],
-          [T.isTouch ? 'At Town Threads, tap its button or the counter tablet' : 'T at Town Threads: see its screens and message the shop', null],
+          [T.isTouch ? "At Town Threads, tap its button, or the salesman's or Selvi's tablet" : 'T at Town Threads: see its screens and message the shop', null],
           [T.isTouch ? 'The buttons on the left: your phone, the map, your eyes, god view' : 'C your own eyes, M the map, G god view', null],
           ['Back', () => this.menu('main')],
         ]],
@@ -179,10 +179,13 @@
         { at: 'front', say: "This is Town Threads, Selvi's textile shop. Another copy of me works here as her newest staff member. Come in." },
         { at: 'racks', say: 'Pattu, cotton and soft silk sarees fill the racks. Every piece has a stock number and a photo, and I know its colour by the name shops use, like arakku or mayil kazhuthu.' },
         { at: 'racks', say: 'Say you want a saree for a wedding. You send the shop a WhatsApp message, the way you talk.', chat: [['you', 'Akka, wedding ku arakku pattu venum, 10,000 kulla']] },
-        { at: 'racks', say: 'I search the shelves and answer with photos of real pieces, with their prices. If you like one, I keep it aside for you.', chat: [['vetri', 'Here are two arakku pattu sarees from our shelves: ₹8,900 and ₹9,600. Shall I keep one aside for you?']] },
-        { at: 'counter', say: 'When a new bundle comes from the supplier, the salesman photographs the bill and the sarees. I read them and add each piece to the stock, with its colours.' },
-        { at: 'counter', say: "The tablet on this counter shows the shop's screens: the customers' chats, the stock for the staff, and for the owner, what sells and what people asked for." },
+        { at: 'racks', tablet: 'threadsCustomer', say: "This is the shop's WhatsApp, live. I search the shelves and answer with photos of real pieces and their prices. If a customer likes one, I keep it aside." },
+        { at: 'counter', tablet: 'threadsStaff', say: "This is the salesman's own tablet: every piece on the shelves, with its photo, price and colour. When a new bundle comes, he photographs the supplier's bill and the sarees, and I add each piece." },
+        { at: 'billing', say: "This is Selvi's own counter, where customers pay. She owns the shop, and she keeps the bills here." },
+        { at: 'billing', tablet: 'threadsOwner', say: "And this is Selvi's tablet: what the AI has cost, what customers asked for that the shop does not have, what is kept aside, and what sold." },
       ];
+      if (i === 0) for (const t of ['threadsCustomer', 'threadsStaff', 'threadsOwner']) T.preloadTablet && T.preloadTablet(t);   // ready by the time the tour shows them
+      a.tablet(null);
       if (i >= steps.length) {
         this.list('That is how Town Threads works with an AI agent. Do you want to try it?', [
           ['Message the shop', () => { this.close(); a.messageThreads(); }],
@@ -194,9 +197,10 @@
         $('guide').classList.add('show'); return;
       }
       const s = steps[i], go = () => this.showThreads(i + 1);
+      if (s.tablet) a.tablet(s.tablet);
       if (i === 0 || this.shotAt !== 'threads-' + s.at) a.threadsSpot(s.at);
       this.shotAt = 'threads-' + s.at;
-      this.list(s.say, [['Next', go], ...(i ? [['Back', () => this.showThreads(i - 1)]] : []), ['Skip the tour', () => this.close()]]);
+      this.list(s.say, [['Next', go], ...(i ? [['Back', () => this.showThreads(i - 1)]] : []), ['Skip the tour', () => { a.tablet(null); this.close(); }]]);
       $('guide').classList.add('show');
       const show = $('guideShow');
       for (const [who, text] of s.chat || []) { const p = document.createElement('p'); p.className = who; p.textContent = text; show.appendChild(p); }
